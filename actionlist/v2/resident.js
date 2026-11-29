@@ -26,7 +26,14 @@
   body.gate-on main>*:not(#res):not(.installbar),body.gate-on .fab,body.gate-on #xlsxBtn,body.gate-on #sync{display:none!important}
   body.role-resident .tab[data-v=plan],body.role-resident .tab[data-v=list],body.role-resident .tab[data-v=contact],body.role-resident .tab[data-v=owner],
   body.role-resident #kpis,body.role-resident .bar,body.role-resident .chips,body.role-resident #xlsxBtn,body.role-resident main>.acts{display:none!important}
-  .rgate h2{margin:6px 0 4px;font-size:20px}
+  .rgate{text-align:center}.rgate h2{margin:6px 0 4px;font-size:20px}
+  .rsign{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+  @media (max-width:560px){.rsign{grid-template-columns:1fr}}
+  .rsign button{border:1px solid var(--line);border-radius:12px;padding:14px 10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+  .rsign b{display:block;font-size:16px;margin-bottom:4px}.rsign span{font-size:12px;color:var(--sub)}
+  .rcodes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .rcode{border:1px solid var(--line);border-radius:10px;padding:10px}
+  .rcode code{display:block;font-size:20px;letter-spacing:.18em;margin:4px 0 8px;font-weight:700}
   #plan{display:none}body.plan-on #plan{display:block}
   body.plan-on #out,body.plan-on .bar,body.plan-on .chips,body.plan-on #kpis,body.plan-on .fab,body.plan-on main>.acts{display:none!important}
   #plan iframe{width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;min-height:70vh}
@@ -84,9 +91,11 @@
     if (!code) { paint(); msg("카카오 로그인을 취소했어요."); return true; }
     if (!saved || saved !== stt) { paint(); msg("로그인 확인 값이 맞지 않아요. 다시 로그인해 주세요."); return true; }
     paint("loading");
+    let sr = ""; try { sr = sessionStorage.getItem("ipdae_sign_role") || ""; sessionStorage.removeItem("ipdae_sign_role"); } catch (e) {}
+    if (ROLE_NAME[sr]) applyRole = sr;
     try { const r = await rapi({ action: "res_login", provider: "kakao", code, redirect: REDIRECT }); ls.set(TK, r.token); saveMe(r.me);
-      if (r.me.status === "approved") { location.replace(REDIRECT); return true; }
-      paint(); msg("로그인했어요. 아래에서 입주민 인증을 신청해 주세요."); }
+      if (r.me.status === "approved" && (r.me.role || applyRole === "resident")) { location.replace(REDIRECT); return true; }
+      paint(); msg(applyRole === "resident" ? "로그인했어요. 아래에서 입주민 인증을 신청해 주세요." : `로그인했어요. 아래에 ${ROLE_NAME[applyRole]} 가입 코드를 입력해 주세요.`); }
     catch (e) { paint(); msg(e.message); }
     return true;
   }
@@ -117,10 +126,17 @@
     const t = token();
     let h = "";
     if (mode === "loading") h = `<div class="rcard"><h3>🏠 입주민 인증</h3><div class="sub">카카오 로그인 확인 중…</div></div>`;
+    else if ((!t || !me) && !gated()) h = "";
     else if (!t || !me) h = `<div class="rcard rgate"><h2>이문아이파크자이 3단지</h2><h3>Residents' Lounge</h3>
-        <div class="sub">입주민과 입주자대표회의를 위한 전용 공간입니다.<br>카카오로 입장한 뒤 동·호수와 관리비 고지서로 입주민 인증을 신청해 주세요. 입대의 확인 후 이용하실 수 있습니다.</div>
-        <div class="rrow"><button class="kakao" data-a="kakao">💬 카카오로 입장하기</button></div>
-        <div class="rconsent">카카오에서는 <b>닉네임과 회원 번호</b>만 받아요. 이름·전화번호·이메일은 받지 않아요.</div></div>`;
+        <div class="sub">입주민과 입주자대표회의를 위한 전용 공간입니다.<br>처음이시면 가입 유형을 골라 주세요. 카카오 로그인 후 가입을 이어가요.</div>
+        <div class="rsign">
+          <button data-a="sign" data-r="resident"><b>입주민</b><span>동·호수 + 관리비 고지서<br>입대의 승인 후 이용</span></button>
+          <button data-a="sign" data-r="board"><b>동대표</b><span>동대표 가입 코드로<br>바로 입장</span></button>
+          <button data-a="sign" data-r="office"><b>관리사무소</b><span>관리사무소 가입 코드로<br>바로 입장</span></button>
+        </div>
+        <div class="rrow" style="justify-content:center"><button class="kakao" data-a="kakao">💬 이미 가입했어요 · 카카오로 입장</button></div>
+        <div class="rconsent">카카오에서는 <b>닉네임과 회원 번호</b>만 받아요. 이름·전화번호·이메일은 받지 않아요.</div>
+        <div class="rrow" style="justify-content:center;margin-top:12px"><button class="b" data-theme-btn data-a="theme">${typeof themeLabel === "function" ? themeLabel() : "☀️ 밝게"}</button></div></div>`;
     else {
       const s = me.status || "none";
       h = `<div class="rcard"><h3>🏠 ${esc(me.nickname || "입주민")}님 <span class="rbadge ${esc(s)}">${STATUS[s] || s}</span>${roleBadge(me.role)}</h3>
@@ -128,39 +144,45 @@
         ${s === "pending" ? `<div class="sub">${who(me)} · <b>${ROLE_NAME[me.reqRole] || "입주민"}</b>(으)로 신청했어요. ${me.reqRole && me.reqRole !== "resident" ? "회장(편집 비밀번호 보유자)이" : "입대의가"} 확인한 뒤 승인해요.</div>` : ""}
         ${s === "rejected" || s === "revoked" ? `<div class="sub">사유: ${esc(me.reason || "-")} · 내용을 확인하고 다시 신청해 주세요.</div>` : ""}
         <div class="rrow"><button class="b" data-a="refresh">상태 새로고침</button><button class="b" data-a="logout">로그아웃</button><button class="b danger" data-a="leave">인증 정보 삭제(탈퇴)</button></div></div>
-        ${s !== "approved" && s !== "pending" ? applyHtml() : ""}`;
+        ${(s !== "approved" && s !== "pending") || (s !== "approved" && applyRole !== "resident") || (s === "approved" && !me.role && applyRole !== "resident") ? applyHtml() : ""}`;
     }
-    if (gated() && !(me && me.status === "approved")) h += `<details class="rcard"><summary class="sub">🔑 동대표 · 입대의: 편집 비밀번호로 들어가기</summary>
+    if (gated() && !(me && me.status === "approved")) h += `<details class="rcard"><summary class="sub">🔑 회장 전용 · 편집 비밀번호로 들어가기</summary>
         <label>편집 비밀번호</label><input id="rPin" type="password" autocomplete="current-password"><div class="rrow"><button class="b" data-a="pinIn">들어가기</button></div></details>`;
     root.innerHTML = h + `<div id="rMsg">${lastMsg ? `<div class="note">${esc(lastMsg)}</div>` : ""}</div>` + (admin() && !gated() ? adminHtml() : "");
     if (admin() && !gated() && adminList === null) loadAdmin();
   }
   function applyHtml() {
-    const off = applyRole === "office";
+    const off = applyRole === "office", res = applyRole === "resident";
     const opt = (v, l, d) => `<label class="rrole ${applyRole === v ? "on" : ""}"><input type="radio" name="rRole" value="${v}" ${applyRole === v ? "checked" : ""}><b>${l}</b><span>${d}</span></label>`;
     return `<div class="rcard"><h3>📝 회원 인증 신청</h3>
       <label>가입 구분</label>
-      <div class="rroles">${opt("resident", "🏠 입주민", "의견·안건·공개 회의록")}${opt("board", "🏛 동대표", "전체 화면 · 회장 승인")}${opt("office", "🏢 관리사무소", "전체 화면 · 회장 승인")}</div>
-      ${off ? `<label>직함·이름</label><input id="rTitle" placeholder="예: 관리소장 홍길동">
-      <label>재직 확인 사진 (선택 · 명함이나 사원증)</label><input id="rPhoto" type="file" accept="image/*">`
+      <div class="rroles">${opt("resident", "🏠 입주민", "의견·안건·공개 회의록")}${opt("board", "🏛 동대표", "가입 코드 · 바로 입장")}${opt("office", "🏢 관리사무소", "가입 코드 · 바로 입장")}</div>
+      ${!res ? `${off ? `<label>직함·이름</label><input id="rTitle" placeholder="예: 관리소장 홍길동">`
+        : `<div class="rgrid"><div><label>동</label><input id="rDong" inputmode="numeric" placeholder="예: 305"></div><div><label>호</label><input id="rHo" inputmode="numeric" placeholder="예: 1203"></div></div>`}
+      <label>${off ? "관리사무소" : "동대표"} 가입 코드</label><input id="rCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="회장에게 받은 8자리 코드" style="letter-spacing:.15em;text-transform:uppercase">
+      <div class="sub" style="margin-top:4px">🔐 코드가 맞으면 바로 ${off ? "관리사무소" : "동대표"} 화면으로 들어가요. 5번 틀리면 30분 동안 막혀요.</div>`
       : `<div class="rgrid"><div><label>동</label><input id="rDong" inputmode="numeric" placeholder="예: 305"></div><div><label>호</label><input id="rHo" inputmode="numeric" placeholder="예: 1203"></div></div>
       <label>관리비 고지서 사진</label><input id="rPhoto" type="file" accept="image/*">
       <div class="sub" style="margin-top:4px">📷 <b>동·호수와 이름이 보이게</b> 찍고, <b>금액 등 나머지는 가려도 돼요.</b></div>`}
       <img id="rPrev" class="rprev" alt="" hidden>
       <div class="rconsent">
         <b>개인정보 수집·이용 안내</b><br>
-        · 수집 항목: 카카오 회원 번호·닉네임, ${off ? "직함·이름, 재직 확인 사진(선택)" : "동·호수, 관리비 고지서 사진"}<br>
+        · 수집 항목: 카카오 회원 번호·닉네임, ${off ? "직함·이름" : res ? "동·호수, 관리비 고지서 사진" : "동·호수"}<br>
         · 이용 목적: 입주민 여부 확인과 입주민 전용 서비스 제공<br>
         · 보관: 사진은 확인(승인·반려) 즉시 삭제, 나머지는 탈퇴하거나 자격이 끝날 때까지<br>
         · 동의하지 않을 수 있으며, 이 경우 입주민 전용 기능을 쓸 수 없어요.
         <label style="margin-top:6px"><input type="checkbox" id="rAgree"> 위 내용에 동의합니다</label>
       </div>
-      <div class="rrow"><button class="b pri" data-a="apply">인증 신청</button></div></div>`;
+      <div class="rrow"><button class="b pri" data-a="apply">${res ? "인증 신청" : "코드로 가입"}</button></div></div>`;
   }
   function adminHtml() {
     const L = adminList || [];
     const pend = L.filter(x => x.status === "pending"), done = L.filter(x => x.status !== "pending");
-    return `<div class="rcard"><h3>🔑 입주민 승인 (입대의)</h3>
+    const codes = getPin() ? `<div class="rcard"><h3>🔐 동대표·관리사무소 가입 코드</h3>
+      <div class="sub">이 코드를 아는 사람은 카카오 로그인 후 바로 동대표·관리사무소 화면으로 들어와요. 단톡방이 아니라 해당하는 분에게만 따로 전해 주세요. 새로 만들면 예전 코드는 바로 못 써요(이미 가입한 분은 그대로).</div>
+      ${codeInfo === null ? `<div class="sub" style="margin-top:8px">불러오는 중…</div>` : `<div class="rcodes">${["board", "office"].map(k => `<div class="rcode"><span class="sub">${k === "board" ? "🏛 동대표" : "🏢 관리사무소"}</span>
+        <code>${codeInfo[k] ? esc(codeInfo[k]) : "—"}</code><button class="b" data-a="regen" data-r="${k}">${codeInfo[k] ? "새 코드 만들기" : "코드 만들기"}</button></div>`).join("")}</div>`}</div>` : "";
+    return codes + `<div class="rcard"><h3>🔑 입주민 승인 (입대의)</h3>
       <div class="sub">사진과 신청 내용을 대조해 승인하세요. 승인·반려하면 사진은 바로 삭제돼요. 동대표·관리사무소 신청은 편집 비밀번호로 들어온 분만 승인할 수 있어요.</div>
       ${adminList === null ? `<div class="sub" style="margin-top:8px">불러오는 중…</div>` : ""}
       ${adminList && !pend.length ? `<div class="sub" style="margin-top:8px">대기 중인 신청이 없어요.</div>` : ""}
@@ -176,7 +198,14 @@
           ${x.status === "approved" ? ` <button class="b" data-a="revoke" data-k="${esc(x.key)}" style="padding:3px 8px;font-size:12px">인증 취소</button>` : ""}</div>`).join("")}</details>` : ""}
       <div class="rrow"><button class="b" data-a="adminReload">새로고침</button></div></div>`;
   }
+  let codeInfo = null;
+  async function loadCodes(regen) {
+    try { const r = await api({ action: "res_codes", pin: getPin(), regen: regen || "" }); codeInfo = { board: r.board, office: r.office }; }
+    catch (e) { codeInfo = { board: "", office: "" }; msg("가입 코드를 불러오지 못했어요: " + e.message); }
+    if (view === "resident") paint();
+  }
   async function loadAdmin() {
+    if (getPin() && codeInfo === null) loadCodes();
     try { const r = await api({ action: "res_list", pin: getPin() }); adminList = r.residents || []; }
     catch (e) { adminList = []; msg("승인 목록을 불러오지 못했어요: " + e.message); }
     if (view === "resident") paint();
@@ -198,7 +227,9 @@
   root.addEventListener("click", async e => {
     const t = e.target.closest("[data-a]"); if (!t || busy) return;
     const a = t.dataset.a;
-    if (a === "kakao") return kakaoStart();
+    if (a === "kakao") { try { sessionStorage.removeItem("ipdae_sign_role"); } catch (er) {} return kakaoStart(); }
+    if (a === "sign") { try { sessionStorage.setItem("ipdae_sign_role", t.dataset.r); } catch (er) {} return kakaoStart(); }
+    if (a === "theme") { if (typeof toggleTheme === "function") toggleTheme(); return; }
     if (a === "zoom") { t.classList.toggle("big"); return; }
     busy = true;
     try {
@@ -211,16 +242,20 @@
         await rapi({ action: "res_leave" }); ls.del(TK); ls.del(ME); me = null; location.replace(REDIRECT); return;
       }
       if (a === "apply") {
-        const off = applyRole === "office";
+        const off = applyRole === "office", res = applyRole === "resident";
+        const code = res ? "" : ($r("#rCode").value || "").trim();
+        if (!res && !code) { msg("회장에게 받은 가입 코드를 입력해 주세요."); return; }
         const dong = off ? "" : ($r("#rDong").value || "").replace(/[^0-9]/g, ""), ho = off ? "" : ($r("#rHo").value || "").replace(/[^0-9]/g, "");
         const title = off ? ($r("#rTitle").value || "").trim() : "";
         if (off && !title) { msg("직함과 이름을 입력해 주세요."); return; }
         if (!off && (!dong || !ho)) { msg("동과 호수를 숫자로 입력해 주세요."); return; }
-        if (!off && !photoData) { msg("관리비 고지서 사진을 올려주세요."); return; }
+        if (res && !photoData) { msg("관리비 고지서 사진을 올려주세요."); return; }
         if (!$r("#rAgree").checked) { msg("개인정보 수집·이용에 동의해야 신청할 수 있어요."); return; }
-        t.disabled = true; t.textContent = "신청 중…";
-        const r = await rapi({ action: "res_apply", reqRole: applyRole, dong, ho, title, mime: "image/jpeg", photo: photoData ? photoData.split(",")[1] : "" });
-        photoData = ""; saveMe(r.me); paint(); msg("신청했어요. 입대의 승인을 기다려 주세요.");
+        t.disabled = true; t.textContent = res ? "신청 중…" : "확인 중…";
+        const r = await rapi({ action: "res_apply", reqRole: applyRole, dong, ho, title, code, mime: "image/jpeg", photo: res && photoData ? photoData.split(",")[1] : "" });
+        photoData = ""; saveMe(r.me);
+        if (r.me.status === "approved") { msg("가입됐어요. 들어가는 중…"); location.replace(REDIRECT); return; }
+        paint(); msg("신청했어요. 입대의 승인을 기다려 주세요.");
       }
       if (a === "approve" || a === "reject") {
         const k = t.dataset.k, reason = a === "reject" ? ((root.querySelector(`input[data-r="${CSS.escape(k)}"]`) || {}).value || "").trim() : "";
@@ -232,8 +267,12 @@
         if (t.dataset.arm !== "1") { t.dataset.arm = "1"; t.textContent = "한 번 더 누르면 취소"; return; }
         await api({ action: "res_revoke", pin: getPin(), key: t.dataset.k, reason: "입대의 인증 취소" }); adminList = null; paint();
       }
-      if (a === "adminReload") { adminList = null; paint(); }
-    } catch (er) { msg(er.message); if (t.dataset && t.dataset.a === "apply") { t.disabled = false; t.textContent = "인증 신청"; } }
+      if (a === "adminReload") { adminList = null; codeInfo = null; paint(); }
+      if (a === "regen") {
+        if (t.dataset.arm !== "1") { t.dataset.arm = "1"; t.textContent = "한 번 더 누르면 새 코드"; return; }
+        codeInfo = null; paint(); await loadCodes(t.dataset.r); msg("새 가입 코드를 만들었어요. 예전 코드는 이제 쓸 수 없어요.");
+      }
+    } catch (er) { msg(er.message); if (t.dataset && t.dataset.a === "apply") { t.disabled = false; t.textContent = applyRole === "resident" ? "인증 신청" : "코드로 가입"; } }
     finally { busy = false; }
   });
 

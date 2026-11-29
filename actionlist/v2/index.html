@@ -16,6 +16,11 @@
 <style>
 :root{--bg:#f5f4f0;--card:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e4e2dc;--accent:#1f4e79;--hi:#c0392b;--mid:#b9770e;--lo:#7f8c8d;--ok:#2e7d4f;--wait:#8e44ad;}
 @media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#21211f;--ink:#ecebe7;--sub:#a3a29d;--line:#34332f;--accent:#7fb2e5;}}
+:root.light{--bg:#f5f4f0;--bg2:#ecebe6;--card:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e4e2dc;--accent:#1f4e79;}
+:root.light body{background:var(--bg);color:var(--ink)}
+:root.light .rgate::before{content:"";display:block;width:200px;height:42px;margin:4px auto 16px;background:url(icons/logo-ipark-xi.png) center/contain no-repeat;filter:brightness(.55) saturate(1.2)}
+.hbtns{display:flex;gap:6px;flex:none;align-items:center}
+button.tbtn{flex:none;padding:8px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
 header{padding:18px 16px 8px;max-width:980px;margin:0 auto}
@@ -98,7 +103,14 @@ button.danger{color:var(--hi);border-color:var(--hi)}
 #copyArea{width:100%;min-height:300px}
 @media (max-width:520px){.kpis{grid-template-columns:repeat(5,1fr);gap:5px}.kpi b{font-size:18px}.kpi span{font-size:11px}}
 </style>
-<link rel="stylesheet" href="theme.css?v=2">
+<link rel="stylesheet" href="theme.css?v=3" id="themeCss">
+<script>(function(){var l=false;try{l=localStorage.getItem("ipdae_theme")==="light"}catch(e){}
+function apply(on){var d=document.documentElement;d.classList.toggle("light",on);var c=document.getElementById("themeCss");if(c)c.media=on?"not all":"all";
+var m=document.querySelector('meta[name=theme-color]');if(m)m.content=on?"#f5f4f0":"#0e1013";
+document.querySelectorAll("[data-theme-btn]").forEach(function(b){b.textContent=on?"🌙 어둡게":"☀️ 밝게"})}
+window.themeLabel=function(){return document.documentElement.classList.contains("light")?"🌙 어둡게":"☀️ 밝게"};
+window.toggleTheme=function(){var on=!document.documentElement.classList.contains("light");try{localStorage.setItem("ipdae_theme",on?"light":"dark")}catch(e){}apply(on)};
+apply(l);document.addEventListener("DOMContentLoaded",function(){apply(document.documentElement.classList.contains("light"))})})();</script>
 </head>
 <body>
 <header>
@@ -107,7 +119,8 @@ button.danger{color:var(--hi);border-color:var(--hi)}
     <h1>이문아이파크자이 3단지</h1>
     <div class="sub">입주민·동대표 전용 · 로그인 후 이용 <span id="sync"></span></div>
   </div>
-  <button class="xbtn" id="xlsxBtn" title="현재 목록을 엑셀 파일로 받기">📥 엑셀 다운로드</button>
+  <div class="hbtns"><button class="tbtn" data-theme-btn onclick="toggleTheme()" title="밝은 화면 / 어두운 화면">☀️ 밝게</button>
+  <button class="xbtn" id="xlsxBtn" title="현재 목록을 엑셀 파일로 받기">📥 엑셀 다운로드</button></div>
   </div>
 </header>
 <main>
@@ -510,7 +523,7 @@ load();
 setInterval(()=>{if(!document.hidden&&window.ROLE&&!$("#edit").classList.contains("on"))load();},60000);
 </script>
 <script src="../minutes.js?v=4"></script>
-<script src="resident.js?v=5"></script>
+<script src="resident.js?v=6"></script>
 <script src="pwa.js?v=1"></script>
 </body>
 </html>

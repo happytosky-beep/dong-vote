@@ -307,6 +307,13 @@ function resPut_(o) {
 }
 function resPublic_(o) { return { nickname: o.nickname, dong: o.dong, ho: o.ho, status: o.status || 'none', reason: o.reason, provider: o.provider, role: o.role || '', reqRole: o.reqRole || 'resident', title: o.title || '' }; }
 // 승인된 입주민인지 (의견 제한 등에 사용)
+// 동대표·관리사무소 가입 코드
+function normCode_(v) { return str_(v).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function newCode_() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', h = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  let c = ''; for (let i = 0; i < 8; i++) c += A.charAt(parseInt(h.substr(i * 4, 4), 16) % A.length);
+  return c;
+}
 function isResident_(tok) { const k = readTok_(tok); if (!k) return false; const r = resRow_(k); return !!(r && r.status === 'approved'); }
 function isBoard_(tok) { const k = readTok_(tok); if (!k) return false; const r = resRow_(k); return !!(r && r.status === 'approved' && (r.role === 'board' || r.role === 'office')); }
 
@@ -342,11 +349,26 @@ function resident_(b, now) {
   const r = resRow_(key); if (!r) return json_({ ok: false, error: '로그인이 필요해요', relogin: true });
   if (b.action === 'res_me') return json_({ ok: true, me: resPublic_(r) });
   if (b.action === 'res_apply') {
-    if (r.status === 'approved') return json_({ ok: false, error: '이미 승인된 입주민이에요' });
     const req = ['resident', 'board', 'office'].indexOf(str_(b.reqRole)) >= 0 ? str_(b.reqRole) : 'resident';
+    if (r.status === 'approved' && (req === 'resident' || r.role)) return json_({ ok: false, error: '이미 승인된 회원이에요' });
     const dong = str_(b.dong).replace(/[^0-9]/g, '').slice(0, 4), ho = str_(b.ho).replace(/[^0-9]/g, '').slice(0, 5);
     const title = str_(b.title).trim().slice(0, 40);
     const data = str_(b.photo);
+    if (req !== 'resident') {   // 동대표·관리사무소: 가입 코드로 바로 승인
+      if (req === 'office' && !title) return json_({ ok: false, error: '직함과 이름을 입력해 주세요' });
+      if (req === 'board' && (!dong || !ho)) return json_({ ok: false, error: '동과 호수를 숫자로 입력해 주세요' });
+      const cache = CacheService.getScriptCache(), ck = 'cf_' + key, fails = Number(cache.get(ck) || 0);
+      if (fails >= 5) return json_({ ok: false, error: '코드를 여러 번 틀렸어요. 30분 뒤에 다시 시도해 주세요' });
+      const want = PropertiesService.getScriptProperties().getProperty(req === 'board' ? 'BOARD_CODE' : 'OFFICE_CODE');
+      if (!want) return json_({ ok: false, error: '아직 가입 코드가 만들어지지 않았어요. 회장에게 문의해 주세요' });
+      if (normCode_(b.code) !== want) { cache.put(ck, String(fails + 1), 1800); return json_({ ok: false, error: '가입 코드가 맞지 않아요 (' + (4 - fails) + '번 남음)' }); }
+      cache.remove(ck);
+      if (r.photoId) { try { DriveApp.getFileById(r.photoId).setTrashed(true); } catch (e) {} }
+      r.photoId = ''; r.reqRole = req; r.role = req; r.title = title; r.dong = req === 'office' ? '' : dong; r.ho = req === 'office' ? '' : ho;
+      r.status = 'approved'; r.appliedAt = now; r.decidedAt = now; r.reason = '가입 코드';
+      resPut_(r);
+      return json_({ ok: true, me: resPublic_(r) });
+    }
     if (req === 'office') { if (!title) return json_({ ok: false, error: '직함과 이름을 입력해 주세요' }); }
     else {
       if (!dong || !ho) return json_({ ok: false, error: '동과 호수를 숫자로 입력해 주세요' });
@@ -384,6 +406,14 @@ function residentAdmin_(b, now) {
         return x;
       });
     return json_({ ok: true, residents: list });
+  }
+  if (b.action === 'res_codes') {
+    if (!pinOk_(b)) return json_({ ok: false, error: '가입 코드는 편집 비밀번호로 들어온 분만 볼 수 있어요' });
+    const props = PropertiesService.getScriptProperties();
+    const regen = str_(b.regen);
+    if (regen === 'board') props.setProperty('BOARD_CODE', newCode_());
+    if (regen === 'office') props.setProperty('OFFICE_CODE', newCode_());
+    return json_({ ok: true, board: props.getProperty('BOARD_CODE') || '', office: props.getProperty('OFFICE_CODE') || '' });
   }
   const r = resRow_(str_(b.key)); if (!r) return json_({ ok: false, error: '신청을 찾지 못했어요' });
   if (b.action === 'res_decide') {
@@ -466,7 +496,7 @@ function doPost(e) {
     const si = sheet_(ITEMS, COLS);
     if (b.action === 'check') return json_({ ok: true });
     if (/^(minutes_|audio_)/.test(str_(b.action))) return minutes_(b, now);
-    if (/^res_(list|decide|revoke|role)$/.test(str_(b.action))) return residentAdmin_(b, now);
+    if (/^res_(list|decide|revoke|role|codes)$/.test(str_(b.action))) return residentAdmin_(b, now);
     if (b.action === 'plan_get') return json_({ ok: true, html: planHtml_() });
     if (b.action === 'add') {
       const it = Object.assign({}, b.item, { id: 'i' + Date.now(), no: maxNo_(si.getDataRange().getValues()) + 1, updatedAt: now });
