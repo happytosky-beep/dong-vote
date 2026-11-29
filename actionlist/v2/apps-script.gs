@@ -390,6 +390,21 @@ function residentAdmin_(b, now) {
   return json_({ ok: false, error: '알 수 없는 작업' });
 }
 
+// ---- 운영안 (동대표 전용, 비공개 드라이브 파일) ----
+// 처음 한 번 실행: 저장소에 있던 운영안(plan.html)을 비공개 드라이브 파일로 옮김
+function setupPlan() {
+  const html = UrlFetchApp.fetch('https://raw.githubusercontent.com/happytosky-beep/dong-vote/51ddbe7/actionlist/v2/plan.html').getContentText();
+  const props = PropertiesService.getScriptProperties(), old = props.getProperty('PLAN_FILE');
+  if (old) { try { DriveApp.getFileById(old).setContent(html); return; } catch (e) {} }
+  const f = mfolder_().createFile('운영안 (동대표 전용).html', html, MimeType.HTML);
+  props.setProperty('PLAN_FILE', f.getId());
+}
+function planHtml_() {
+  const id = PropertiesService.getScriptProperties().getProperty('PLAN_FILE');
+  if (!id) return '';
+  try { return DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8'); } catch (e) { return ''; }
+}
+
 function doPost(e) {
   let b; try { b = JSON.parse(e.postData.contents); } catch (x) { return json_({ ok: false, error: '잘못된 요청' }); }
   const now = new Date().toISOString();
@@ -439,6 +454,7 @@ function doPost(e) {
     if (b.action === 'check') return json_({ ok: true });
     if (/^(minutes_|audio_)/.test(str_(b.action))) return minutes_(b, now);
     if (/^res_(list|decide|revoke|role)$/.test(str_(b.action))) return residentAdmin_(b, now);
+    if (b.action === 'plan_get') return json_({ ok: true, html: planHtml_() });
     if (b.action === 'add') {
       const it = Object.assign({}, b.item, { id: 'i' + Date.now(), no: maxNo_(si.getDataRange().getValues()) + 1, updatedAt: now });
       si.appendRow(toRow_(it));

@@ -20,9 +20,12 @@
   body.res-on #out,body.res-on .bar,body.res-on .chips,body.res-on #kpis,body.res-on .fab,body.res-on main>.acts{display:none!important}
   #res{display:none}body.res-on #res,body.gate-on #res{display:block}
   body.gate-on main>*:not(#res),body.gate-on .fab,body.gate-on #xlsxBtn,body.gate-on #sync{display:none!important}
-  body.role-resident .tab[data-v=list],body.role-resident .tab[data-v=contact],body.role-resident .tab[data-v=owner],
+  body.role-resident .tab[data-v=plan],body.role-resident .tab[data-v=list],body.role-resident .tab[data-v=contact],body.role-resident .tab[data-v=owner],
   body.role-resident #kpis,body.role-resident .bar,body.role-resident .chips,body.role-resident #xlsxBtn,body.role-resident main>.acts{display:none!important}
   .rgate h2{margin:6px 0 4px;font-size:20px}
+  #plan{display:none}body.plan-on #plan{display:block}
+  body.plan-on #out,body.plan-on .bar,body.plan-on .chips,body.plan-on #kpis,body.plan-on .fab,body.plan-on main>.acts{display:none!important}
+  #plan iframe{width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;min-height:70vh}
   .rcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
   .rcard h3{margin:0 0 6px;font-size:16px}
   .rcard label{display:block;font-size:12px;color:var(--sub);margin:8px 0 3px}
@@ -210,11 +213,30 @@
     finally { busy = false; }
   });
 
+  /* ---------- 운영안 (동대표 전용, 서버에서 받아옴) ---------- */
+  const planEl = document.createElement("section"); planEl.id = "plan"; root.parentNode.insertBefore(planEl, root.nextSibling);
+  let planLoaded = false;
+  async function showPlan() {
+    if (planLoaded) return;
+    planEl.innerHTML = `<div class="rcard"><div class="sub">운영안 불러오는 중…</div></div>`;
+    try {
+      const r = await api({ action: "plan_get", pin: getPin() });
+      if (!r.html) { planEl.innerHTML = `<div class="rcard"><div class="sub">운영안이 아직 등록되지 않았어요.</div></div>`; return; }
+      const html = r.html.replace(/href="\.\/"/g, 'href="' + REDIRECT + '" target="_top"');
+      planEl.innerHTML = `<iframe title="운영안" sandbox="allow-same-origin allow-top-navigation-by-user-activation allow-popups"></iframe>`;
+      const fr = planEl.querySelector("iframe"); fr.srcdoc = html;
+      fr.onload = () => { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 20) + "px"; } catch (e) {} };
+      planLoaded = true;
+    } catch (e) { planEl.innerHTML = `<div class="rcard"><div class="sub">운영안은 동대표만 볼 수 있어요. (${esc(e.message)})</div></div>`; }
+  }
+
   /* ---------- 탭 연결 ---------- */
   const prevRender = window.render;
   window.render = function () {
-    const on = view === "resident";
+    const on = view === "resident", pl = view === "plan" && window.ROLE === "board";
     document.body.classList.toggle("res-on", on);
+    document.body.classList.toggle("plan-on", pl);
+    if (pl) { document.body.classList.remove("mtg-on"); showPlan(); return; }
     if (!on) return prevRender.apply(this, arguments);
     document.body.classList.remove("mtg-on");
     if (typeof updateChrome === "function") try { updateChrome(); } catch (e) {}

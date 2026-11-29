@@ -109,6 +109,7 @@ button.danger{color:var(--hi);border-color:var(--hi)}
     <button class="tab" data-v="opinions" id="opTab">💬 입주민 의견</button>
     <button class="tab" data-v="contact">연락처별</button>
     <button class="tab" data-v="owner">담당자별</button>
+    <button class="tab" data-v="plan">📋 운영안</button>
     <button class="tab" data-v="minutes">📝 회의록</button>
     <button class="tab" data-v="resident">🏠 입주민</button>
   </div>
@@ -500,6 +501,6 @@ load();
 setInterval(()=>{if(!document.hidden&&window.ROLE&&!$("#edit").classList.contains("on"))load();},60000);
 </script>
 <script src="../minutes.js?v=4"></script>
-<script src="resident.js?v=2"></script>
+<script src="resident.js?v=3"></script>
 </body>
 </html>
