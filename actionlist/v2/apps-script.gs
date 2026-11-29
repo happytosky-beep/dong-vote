@@ -111,6 +111,100 @@ function findRow_(s, id) {
 }
 function maxNo_(v) { return v.slice(1).reduce((m, r) => Math.max(m, Number(r[1]) || 0), 0); }
 
+// ---- 회의록 (minutes 시트 + 구글 드라이브 「입대의 회의록·녹음」 폴더) ----
+const MINUTES = 'minutes';
+const MCOLS = ['id','date','meeting','place','attendees','writer','startedAt','endedAt','agenda','opening','audio','textUrl','folderUrl','createdAt','updatedAt'];
+
+// 처음 한 번 실행: minutes 시트와 드라이브 폴더를 만들고 드라이브 권한을 승인
+function setupMinutes() { sheet_(MINUTES, MCOLS); mfolder_(); }
+
+function mfolder_(name) {
+  const props = PropertiesService.getScriptProperties();
+  let root = null;
+  const id = props.getProperty('MTG_FOLDER');
+  if (id) { try { root = DriveApp.getFolderById(id); if (root.isTrashed()) root = null; } catch (e) { root = null; } }
+  if (!root) { root = DriveApp.createFolder('입대의 회의록·녹음'); props.setProperty('MTG_FOLDER', root.getId()); }
+  if (!name) return root;
+  const it = root.getFoldersByName(name);
+  return it.hasNext() ? it.next() : root.createFolder(name);
+}
+function cell_(v) { v = str_(v); return v.charAt(0) === "'" ? "'" + v : v; }
+function fromMRow_(r) {
+  const o = {}; MCOLS.forEach((k, i) => o[k] = r[i]);
+  ['agenda', 'audio'].forEach(k => { try { o[k] = JSON.parse(o[k] || '[]'); } catch (e) { o[k] = []; } });
+  o.id = String(o.id);
+  return o;
+}
+function minutes_(b, now) {
+  if (b.action === 'audio_save') {
+    const f = mfolder_(str_(b.folder).slice(0, 80) || '기타');
+    const name = str_(b.name).slice(0, 150) || ('녹음 ' + b.seq);
+    const old = f.getFilesByName(name); while (old.hasNext()) old.next().setTrashed(true);   // 같은 조각 재업로드 시 덮어쓰기
+    const file = f.createFile(Utilities.newBlob(Utilities.base64Decode(str_(b.data)), str_(b.mime) || 'audio/webm', name));
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    return json_({ ok: true, url: file.getUrl(), id: file.getId(), folderUrl: f.getUrl() });
+  }
+  const sm = sheet_(MINUTES, MCOLS);
+  if (b.action === 'minutes_list') return json_({ ok: true, minutes: rows_(sm).map(fromMRow_).reverse() });
+  if (b.action === 'minutes_delete') {
+    const f = findRow_(sm, b.id); if (f.i < 1) return json_({ ok: false, error: '회의록을 찾지 못했습니다' });
+    sm.deleteRow(f.i + 1); return json_({ ok: true });
+  }
+  if (b.action !== 'minutes_save') return json_({ ok: false, error: '알 수 없는 작업' });
+
+  const m = b.minutes || {};
+  const id = str_(m.id) || ('m' + Date.now());
+  const date = str_(m.date).slice(0, 10), meeting = str_(m.meeting) === '임시' ? '임시' : '정기';
+  const p = date.split('-'), label = (p.length === 3 ? (+p[1]) + '/' + (+p[2]) : date) + ' ' + meeting + '회의';
+  const agenda = (m.agenda || []).map(a => ({ id: str_(a.id), no: str_(a.no), title: str_(a.title), result: str_(a.result), decision: str_(a.decision), transcript: str_(a.transcript) }));
+  const audio = (m.audio || []).map(a => ({ seq: a.seq, name: str_(a.name), url: str_(a.url) }));
+  const folder = mfolder_(str_(m.folder).slice(0, 80) || (date + ' ' + meeting + '회의'));
+
+  // 받아쓰기 전체를 텍스트 파일로 보관 (시트 칸 글자 수 제한 대비)
+  let txt = '';
+  if (str_(m.opening).trim()) txt += '■ 개회·기타\n' + str_(m.opening) + '\n';
+  agenda.forEach((a, i) => { txt += '\n■ ' + (i + 1) + '. ' + a.title + (a.result ? ' [' + a.result + ']' : '') + '\n' + (a.decision ? '결정: ' + a.decision + '\n' : '') + a.transcript + '\n'; });
+  let textUrl = '';
+  if (txt.trim()) {
+    const tn = label + ' 받아쓰기.txt', old = folder.getFilesByName(tn); while (old.hasNext()) old.next().setTrashed(true);
+    const tf = folder.createFile(tn, '입주자대표회의 ' + label + ' (' + date + ')\n참석: ' + str_(m.attendees) + '\n\n' + txt, MimeType.PLAIN_TEXT);
+    textUrl = tf.getUrl();
+  }
+  let aj = JSON.stringify(agenda), opening = str_(m.opening);
+  if (aj.length + opening.length > 45000) {
+    const cap = Math.floor(30000 / Math.max(1, agenda.length));
+    agenda.forEach(a => { if (a.transcript.length > cap) a.transcript = a.transcript.slice(0, cap) + '\n…(이하 생략 — 받아쓰기 전체 파일 참고)'; });
+    if (opening.length > 8000) opening = opening.slice(0, 8000) + '\n…(이하 생략)';
+    aj = JSON.stringify(agenda);
+  }
+  const f = findRow_(sm, id);
+  const row = { id: id, date: date, meeting: meeting, place: str_(m.place), attendees: str_(m.attendees), writer: str_(m.writer),
+    startedAt: str_(m.startedAt), endedAt: str_(m.endedAt), agenda: aj, opening: opening, audio: JSON.stringify(audio),
+    textUrl: textUrl, folderUrl: folder.getUrl(), createdAt: f.i > 0 ? str_(f.v[f.i][MCOLS.indexOf('createdAt')]) : now, updatedAt: now };
+  const vals = [MCOLS.map(k => cell_(row[k]))];
+  if (f.i > 0) sm.getRange(f.i + 1, 1, 1, MCOLS.length).setValues(vals); else sm.appendRow(vals[0]);
+
+  // 결정 사항을 액션리스트에 반영
+  const applied = [];
+  if (b.apply) {
+    const si = sheet_(ITEMS, COLS), v = si.getDataRange().getValues();
+    agenda.forEach(a => {
+      if (!a.id || (!a.result && !a.decision)) return;
+      const i = v.findIndex((r, n) => n > 0 && String(r[0]) === a.id); if (i < 1) return;
+      const cur = fromRow_(v[i]);
+      const tag = '[' + label + ' ' + (a.result || '논의') + ']' + (a.decision ? ' ' + a.decision : '');
+      cur.note = tag + (cur.note ? '\n' + cur.note : '');
+      if (a.result === '의결') { cur.status = '완료'; cur.agenda = false; }
+      if (a.result === '부결') { cur.status = '보류'; cur.agenda = false; }
+      cur.updatedAt = now;
+      si.getRange(i + 1, 1, 1, COLS.length).setValues([toRow_(cur).map(cell_)]);
+      applied.push({ no: cur.no, result: a.result || '논의' });
+    });
+  }
+  const saved = fromMRow_(MCOLS.map(k => row[k]));
+  return json_({ ok: true, minutes: saved, applied: applied });
+}
+
 function doPost(e) {
   let b; try { b = JSON.parse(e.postData.contents); } catch (x) { return json_({ ok: false, error: '잘못된 요청' }); }
   const now = new Date().toISOString();
@@ -153,6 +247,7 @@ function doPost(e) {
 
     const si = sheet_(ITEMS, COLS);
     if (b.action === 'check') return json_({ ok: true });
+    if (/^(minutes_|audio_)/.test(str_(b.action))) return minutes_(b, now);
     if (b.action === 'add') {
       const it = Object.assign({}, b.item, { id: 'i' + Date.now(), no: maxNo_(si.getDataRange().getValues()) + 1, updatedAt: now });
       si.appendRow(toRow_(it));

@@ -1,0 +1,540 @@
+/* 입대의 회의록 — 녹음·실시간 받아쓰기·안건별 결정·저장 (v1·v2 공용)
+ * 페이지의 전역 함수/변수를 사용: items, view, render, load, api, getPin, setPin, esc, mt, agOrd, flash
+ * 저장소: Apps Script 웹 앱 (minutes_save / minutes_list / minutes_delete / audio_save)
+ */
+(function () {
+  const DRAFT = "ipdae_mtg_draft";
+  const SEG_MS = 15 * 60 * 1000;          // 15분마다 녹음 파일을 끊어서 바로 업로드
+  const RESULTS = ["", "의결", "보류", "부결"];
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const $m = s => document.querySelector(s);
+  const pad = n => String(n).padStart(2, "0");
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const hm = t => { const d = t ? new Date(t) : new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const md = s => { const p = String(s || "").split("-"); return p.length === 3 ? `${+p[1]}/${+p[2]}` : s; };
+  const ymdK = s => { const p = String(s || "").split("-"); return p.length === 3 ? `${p[0]}년 ${+p[1]}월 ${+p[2]}일` : s; };
+
+  let st = null;            // 진행 중인 회의 (localStorage 초안)
+  let screen = "";          // gate | home | live | finish | doc
+  let docData = null, listData = null;
+
+  /* ---------- 스타일 ---------- */
+  const css = `
+  body.mtg-on #out,body.mtg-on .bar,body.mtg-on .chips,body.mtg-on #kpis,body.mtg-on .fab,body.mtg-on main>.acts{display:none!important}
+  #mtg{display:none}body.mtg-on #mtg{display:block}
+  .tabs{overflow-x:auto;-webkit-overflow-scrolling:touch}.tab{white-space:nowrap;min-width:max-content}
+  .mcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+  .mcard h3{margin:0 0 6px;font-size:16px}
+  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  @media (max-width:520px){.mgrid{grid-template-columns:1fr}}
+  .mcard label{display:block;font-size:12px;color:var(--sub);margin:8px 0 3px}
+  .mcard input,.mcard select,.mcard textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+  .mcard textarea{min-height:70px}
+  .mrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .recbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+  .recbar.on{border-color:#c0392b}
+  .recdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#aaa;margin-right:6px;vertical-align:middle}
+  .recbar.on .recdot{background:#c0392b;animation:mblink 1s infinite}
+  @keyframes mblink{50%{opacity:.25}}
+  .rectime{font-variant-numeric:tabular-nums;font-weight:700}
+  .mstat{font-size:12px;color:var(--sub);margin-top:6px}
+  .consent{background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.35);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+  .anav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch}
+  .anav button{white-space:nowrap}
+  .anav button.cur{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .acard{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--lo);border-radius:12px;padding:10px 12px;margin:8px 0}
+  .acard.cur{border-left-color:#c0392b;box-shadow:0 0 0 2px rgba(192,57,43,.15)}
+  .acard .at{font-weight:700}
+  .acard textarea.tr{min-height:110px;font-size:13px}
+  .interim{font-size:13px;color:var(--sub);font-style:italic;min-height:1.2em;margin-top:4px}
+  .res-의결{color:#2e7d4f;font-weight:700}.res-보류{color:#b9770e;font-weight:700}.res-부결{color:#c0392b;font-weight:700}
+  .mlist .ml{padding:10px 0;border-top:1px dashed var(--line);cursor:pointer}
+  .mlist .ml:first-child{border-top:none}
+  .mdoc{background:#fff;color:#111;border:1px solid #ccc;border-radius:6px;padding:28px 26px;font-size:14px;line-height:1.6}
+  .mdoc h2{text-align:center;letter-spacing:.3em;font-size:22px;margin:0 0 16px}
+  .mdoc table{width:100%;border-collapse:collapse;margin:8px 0}
+  .mdoc th,.mdoc td{border:1px solid #999;padding:6px 8px;vertical-align:top;text-align:left}
+  .mdoc th{background:#f0f0f0;width:90px;white-space:nowrap}
+  .mdoc .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}
+  .mdoc .sign div{border-bottom:1px solid #999;padding:22px 4px 4px;font-size:13px}
+  .mdoc pre{white-space:pre-wrap;font-family:inherit;font-size:12px;color:#333;margin:4px 0 0}
+  @media print{
+    body *{visibility:hidden}
+    #mtgDoc,#mtgDoc *{visibility:visible}
+    #mtgDoc{position:absolute;left:0;top:0;width:100%;border:none;padding:0}
+    .noprint{display:none!important}
+  }`;
+  const styleEl = document.createElement("style"); styleEl.textContent = css; document.head.appendChild(styleEl);
+
+  const root = document.createElement("section"); root.id = "mtg";
+  const out = document.getElementById("out"); out.parentNode.insertBefore(root, out.nextSibling);
+
+  /* ---------- 초안 저장 ---------- */
+  let saveT = null;
+  function saveDraft(now) {
+    if (!st) return;
+    const write = () => { try { localStorage.setItem(DRAFT, JSON.stringify(st)); } catch (e) {} };
+    clearTimeout(saveT); if (now) write(); else saveT = setTimeout(write, 800);
+  }
+  function loadDraft() { try { return JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch (e) { return null; } }
+  function clearDraft() { try { localStorage.removeItem(DRAFT); } catch (e) {} }
+
+  /* ---------- 녹음 조각 보관 (IndexedDB, 업로드 전까지) ---------- */
+  const segBlobs = new Map();
+  const IDB = {
+    db: null,
+    open() {
+      if (this.db) return Promise.resolve(this.db);
+      return new Promise((ok, no) => {
+        if (!window.indexedDB) return no(new Error("no idb"));
+        const r = indexedDB.open("ipdae_mtg", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("seg");
+        r.onsuccess = () => { this.db = r.result; ok(this.db); };
+        r.onerror = () => no(r.error);
+      });
+    },
+    async tx(mode, fn) {
+      const db = await this.open();
+      return new Promise((ok, no) => {
+        const t = db.transaction("seg", mode), s = t.objectStore("seg"); let res;
+        const q = fn(s); if (q) q.onsuccess = () => { res = q.result; };
+        t.oncomplete = () => ok(res); t.onerror = () => no(t.error);
+      });
+    },
+    put(k, v) { return this.tx("readwrite", s => s.put(v, k)); },
+    get(k) { return this.tx("readonly", s => s.get(k)); },
+    del(k) { return this.tx("readwrite", s => s.delete(k)); }
+  };
+  const segKey = seq => `${st.id}_${seq}`;
+
+  /* ---------- 녹음 ---------- */
+  let stream = null, mr = null, segTimer = null, wake = null, tick = null;
+  let recOn = false, paused = false, lastStart = 0, stopWaiters = [];
+  function pickMime() {
+    const c = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    return (window.MediaRecorder && MediaRecorder.isTypeSupported) ? (c.find(t => MediaRecorder.isTypeSupported(t)) || "") : "";
+  }
+  const extOf = mime => /mp4|aac|m4a/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm";
+  const folderName = () => `${st.date} ${st.meeting}회의`;
+
+  function newSeg() {
+    const mime = pickMime();
+    let m;
+    try { m = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined); }
+    catch (e) { m = new MediaRecorder(stream); }
+    const seq = (st.segN = (st.segN || 0) + 1), chunks = [];
+    m.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    m.onstop = () => {
+      const type = m.mimeType || mime || "audio/webm";
+      const blob = new Blob(chunks, { type });
+      if (blob.size > 2000) queueSeg(seq, blob);
+      const w = stopWaiters; stopWaiters = []; w.forEach(f => f());
+    };
+    m.start(5000);
+    mr = m;
+    clearTimeout(segTimer); segTimer = setTimeout(rotate, SEG_MS);
+  }
+  function rotate() { if (!recOn || paused || !mr) return; const old = mr; newSeg(); try { old.stop(); } catch (e) {} }
+  function stopRecorder() {
+    return new Promise(ok => {
+      clearTimeout(segTimer);
+      if (!mr || mr.state === "inactive") return ok();
+      stopWaiters.push(ok); try { mr.stop(); } catch (e) { ok(); }
+      setTimeout(ok, 4000);
+    });
+  }
+
+  async function startAll() {
+    const useRec = $m("#mRecOn") ? $m("#mRecOn").checked : true;
+    const useSR = $m("#mSrOn") ? $m("#mSrOn").checked : true;
+    st.useRec = useRec; st.useSR = useSR;
+    if (!useRec && !useSR) { msg("녹음이나 받아쓰기 중 하나는 켜야 해요."); return; }
+    try {
+      if (useRec) {
+        if (!window.MediaRecorder || !navigator.mediaDevices) throw new Error("이 브라우저는 녹음을 지원하지 않아요. 크롬이나 사파리 최신 버전을 써주세요.");
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        newSeg();
+      }
+      recOn = true; paused = false; lastStart = Date.now();
+      if (!st.startedAt) st.startedAt = new Date().toISOString();
+      if (useSR) startSR();
+      keepAwake();
+      clearInterval(tick); tick = setInterval(paintRec, 1000);
+      msg(""); saveDraft(true); paintRec();
+    } catch (e) {
+      msg(/Permission|NotAllowed/i.test(e.name + e.message) ? "마이크 사용이 거부됐어요. 주소창 왼쪽 🔒(사이트 설정)에서 마이크를 허용한 뒤 다시 눌러주세요." : e.message);
+      recOn = false; paintRec();
+    }
+  }
+  function pauseAll() {
+    if (!recOn) return;
+    if (!paused) {
+      paused = true; st.recMs = (st.recMs || 0) + (Date.now() - lastStart);
+      try { mr && mr.state === "recording" && mr.pause(); } catch (e) {}
+      clearTimeout(segTimer); stopSR();
+    } else {
+      paused = false; lastStart = Date.now();
+      try { mr && mr.state === "paused" && mr.resume(); } catch (e) {}
+      segTimer = setTimeout(rotate, SEG_MS);
+      if (st.useSR) startSR();
+    }
+    saveDraft(true); paintRec();
+  }
+  async function stopAll() {
+    if (recOn && !paused) st.recMs = (st.recMs || 0) + (Date.now() - lastStart);
+    recOn = false; paused = false; stopSR();
+    await stopRecorder();
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    mr = null; clearInterval(tick); releaseAwake();
+    if (!st.endedAt) st.endedAt = new Date().toISOString();
+    saveDraft(true); paintRec();
+  }
+  async function keepAwake() { try { wake = await navigator.wakeLock.request("screen"); } catch (e) { wake = null; } }
+  function releaseAwake() { try { wake && wake.release(); } catch (e) {} wake = null; }
+  document.addEventListener("visibilitychange", () => { if (recOn && document.visibilityState === "visible") keepAwake(); });
+  window.addEventListener("beforeunload", e => { if (recOn || (st && st.audio && st.audio.some(a => !a.url))) { e.preventDefault(); e.returnValue = ""; } });
+
+  /* ---------- 받아쓰기 ---------- */
+  let rec = null, srWant = false, srFail = 0;
+  function startSR() {
+    if (!SR) { st.srNote = "이 브라우저는 받아쓰기를 지원하지 않아요 (크롬 권장). 녹음만 진행돼요."; paintRec(); return; }
+    srWant = true;
+    if (rec) { try { rec.start(); } catch (e) {} return; }
+    rec = new SR(); rec.lang = "ko-KR"; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = e => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) { const t = r[0].transcript.trim(); if (t) addText(t); } else interim += r[0].transcript;
+      }
+      const el = $m("#mInterim"); if (el) el.textContent = interim ? "… " + interim : "";
+      srFail = 0;
+    };
+    rec.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { srWant = false; st.srNote = "받아쓰기 권한이 거부됐어요. 녹음만 진행돼요."; }
+      else if (e.error === "audio-capture") { srFail++; st.srNote = "이 기기는 녹음과 받아쓰기를 동시에 못 할 수 있어요. 받아쓰기가 계속 안 되면 다음 회의부터 둘 중 하나만 켜세요."; }
+      else if (e.error === "network") { st.srNote = "받아쓰기 서버 연결이 불안정해요. 자동으로 다시 시도합니다."; }
+      paintRec();
+    };
+    rec.onend = () => { if (srWant && recOn && !paused && srFail < 5) setTimeout(() => { try { rec.start(); } catch (e) {} }, 300); };
+    try { rec.start(); } catch (e) {}
+  }
+  function stopSR() { srWant = false; try { rec && rec.stop(); } catch (e) {} const el = $m("#mInterim"); if (el) el.textContent = ""; }
+
+  function addText(t) {
+    const line = `[${hm()}] ${t}\n`;
+    if (st.cur < 0) st.opening = (st.opening || "") + line; else st.agenda[st.cur].transcript = (st.agenda[st.cur].transcript || "") + line;
+    const ta = $m(`textarea[data-k="transcript"][data-i="${st.cur}"]`);
+    if (ta) {
+      const focused = document.activeElement === ta, s0 = ta.selectionStart, s1 = ta.selectionEnd;
+      ta.value = st.cur < 0 ? st.opening : st.agenda[st.cur].transcript;
+      if (focused) ta.setSelectionRange(s0, s1); else ta.scrollTop = ta.scrollHeight;
+    }
+    saveDraft();
+  }
+
+  /* ---------- 녹음 파일 업로드 ---------- */
+  function queueSeg(seq, blob) {
+    segBlobs.set(seq, blob);
+    st.audio = st.audio || [];
+    const name = `${folderName()} 녹음 ${pad(st.audio.length + 1)}.${extOf(blob.type)}`;
+    st.audio.push({ seq, name, size: blob.size, mime: blob.type });
+    IDB.put(segKey(seq), { blob, mime: blob.type }).catch(() => {});
+    saveDraft(true); pump();
+  }
+  const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+  async function segBlob(seq) {
+    if (segBlobs.has(seq)) return segBlobs.get(seq);
+    try { const v = await IDB.get(segKey(seq)); if (v && v.blob) { segBlobs.set(seq, v.blob); return v.blob; } } catch (e) {}
+    return null;
+  }
+  let upBusy = false;
+  async function pump(force) {
+    if (upBusy) return; upBusy = true;
+    try {
+      for (;;) {
+        const a = (st.audio || []).find(x => !x.url && !x.lost && (force ? (x.failed || 0) < 6 : (x.failed || 0) < 3));
+        if (!a) break;
+        const blob = await segBlob(a.seq);
+        if (!blob) { a.lost = true; continue; }
+        try {
+          const r = await api({ action: "audio_save", pin: getPin(), mid: st.id, folder: folderName(), seq: a.seq, mime: blob.type, name: a.name, data: await b64(blob) });
+          a.url = r.url; st.folderUrl = r.folderUrl || st.folderUrl;
+          segBlobs.delete(a.seq); IDB.del(segKey(a.seq)).catch(() => {});
+        } catch (e) { a.failed = (a.failed || 0) + 1; a.err = e.message; }
+        saveDraft(true); paintRec();
+      }
+    } finally { upBusy = false; }
+  }
+  async function downloadSeg(seq) {
+    const a = (st.audio || []).find(x => x.seq === seq); const blob = await segBlob(seq);
+    if (!blob) { msg("이 녹음 조각을 기기에서 찾지 못했어요."); return; }
+    const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = a ? a.name : `녹음_${seq}`; document.body.appendChild(l); l.click(); l.remove();
+  }
+
+  /* ---------- 화면 ---------- */
+  function msg(t) { const el = $m("#mMsg"); if (el) el.innerHTML = t ? `<div class="note">${esc(t)}</div>` : ""; }
+  function agendaFor(meeting) {
+    return items.filter(i => i.agenda && i.status !== "완료" && mt(i) === meeting)
+      .sort((a, b) => agOrd(a) - agOrd(b) || (a.no || 0) - (b.no || 0))
+      .map(i => ({ id: i._id || i.id, no: i.no, title: i.title, result: "", decision: "", transcript: "" }));
+  }
+  function show(s) { screen = s; ({ gate: paintGate, home: paintHome, live: paintLive, finish: paintFinish, doc: paintDoc })[s](); }
+
+  function paintGate() {
+    root.innerHTML = `<div class="mcard"><h3>📝 회의록</h3>
+      <div class="sub">회의 녹음·받아쓰기·회의록 작성은 입대의 편집 비밀번호가 있어야 해요. 이 기기에만 기억됩니다.</div>
+      <label>입대의 편집 비밀번호</label><input id="mPin" type="password" autocomplete="current-password">
+      <div class="mrow"><button class="b pri" data-a="pin">확인</button></div><div id="mMsg"></div></div>`;
+  }
+  function paintHome() {
+    const d = loadDraft();
+    const cnt = m => agendaFor(m).length;
+    root.innerHTML = `
+      ${d && !d.saved ? `<div class="mcard" style="border-color:#c0392b"><h3>⏺ 작성 중인 회의록이 있어요</h3>
+        <div class="sub">${esc(d.date)} ${esc(d.meeting)}회의 · 안건 ${d.agenda.length}건 · 녹음 ${(d.audio || []).length}개${(d.audio || []).some(a => !a.url) ? " (업로드 남음)" : ""}</div>
+        <div class="mrow"><button class="b pri" data-a="resume">이어서 하기</button><button class="b danger" data-a="discard">초안 삭제</button></div></div>` : ""}
+      <div class="mcard"><h3>🎙 새 회의 시작</h3>
+        <div class="sub">지금 「다음 안건」에 올라 있는 안건이 회의 구분에 맞춰 자동으로 들어가요. 회의 중에 안건을 더 추가할 수도 있어요.</div>
+        <div class="mgrid">
+          <div><label>회의 날짜</label><input id="mDate" type="date" value="${today()}"></div>
+          <div><label>회의 구분</label><select id="mMeet"><option value="정기">📌 정기회의 (안건 ${cnt("정기")}건)</option><option value="임시">⚡ 임시회의 (안건 ${cnt("임시")}건)</option></select></div>
+          <div><label>장소</label><input id="mPlace" placeholder="예: 관리사무소 회의실"></div>
+          <div><label>작성자</label><input id="mWriter" placeholder="예: 총무이사"></div>
+        </div>
+        <label>참석자</label><input id="mAtt" placeholder="예: 회장, 총무이사, 기술이사, 재무이사, 감사 (관리소장 배석)">
+        <div class="mrow"><button class="b pri" data-a="new">회의 화면 열기</button></div>
+      </div>
+      <div class="mcard"><h3>📚 지난 회의록</h3>
+        <div id="mList" class="mlist">${listData ? listHtml() : `<div class="sub">불러오는 중…</div>`}</div></div>
+      <div id="mMsg"></div>`;
+    if (!listData) fetchList();
+  }
+  function listHtml() {
+    if (!listData.length) return `<div class="sub">아직 저장된 회의록이 없어요.</div>`;
+    return listData.map((m, i) => {
+      const dec = (m.agenda || []).filter(a => a.result).length;
+      return `<div class="ml" data-a="open" data-i="${i}"><b>${esc(ymdK(m.date))} ${esc(m.meeting)}회의</b>
+        <div class="sub">안건 ${(m.agenda || []).length}건 · 결정 ${dec}건 · 녹음 ${(m.audio || []).length}개${m.writer ? " · 작성 " + esc(m.writer) : ""}</div></div>`;
+    }).join("");
+  }
+  async function fetchList() {
+    try { const r = await api({ action: "minutes_list", pin: getPin() }); listData = r.minutes || []; }
+    catch (e) { listData = []; if (/비밀번호/.test(e.message)) { setPin(""); show("gate"); return; } msg("지난 회의록을 불러오지 못했어요: " + e.message); }
+    const el = $m("#mList"); if (el && screen === "home") el.innerHTML = listHtml();
+  }
+
+  function recbarHtml() {
+    return `<div class="recbar" id="mRecbar">
+      <div><span class="recdot"></span><b id="mRecLabel">대기 중</b> · <span class="rectime" id="mRecTime">00:00:00</span></div>
+      <div class="mrow" id="mRecBtns"></div>
+      <div class="mstat" id="mRecStat"></div>
+      <div class="interim" id="mInterim"></div></div>`;
+  }
+  function paintRec() {
+    if (screen !== "live" || !st) return;
+    const bar = $m("#mRecbar"); if (!bar) return;
+    bar.classList.toggle("on", recOn && !paused);
+    const ms = (st.recMs || 0) + (recOn && !paused ? Date.now() - lastStart : 0), s = Math.floor(ms / 1000);
+    $m("#mRecTime").textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+    const mode = st.useRec === false ? "받아쓰기 중" : st.useSR === false ? "녹음 중" : "녹음·받아쓰기 중";
+    $m("#mRecLabel").textContent = recOn ? (paused ? "일시정지" : mode) : (st.startedAt ? "정지됨" : "대기 중");
+    $m("#mRecBtns").innerHTML = !recOn
+      ? `<label style="font-size:13px"><input type="checkbox" id="mRecOn" ${st.useRec === false ? "" : "checked"}> 녹음</label>
+         <label style="font-size:13px"><input type="checkbox" id="mSrOn" ${st.useSR === false ? "" : "checked"}> 받아쓰기</label>
+         <button class="b pri" data-a="start">🎙 ${st.startedAt ? "다시 시작" : "녹음 시작"}</button>`
+      : `<button class="b" data-a="pause">${paused ? "▶ 계속" : "⏸ 일시정지"}</button><button class="b danger" data-a="stop">⏹ 정지</button>`;
+    const au = st.audio || [], up = au.filter(a => a.url).length, bad = au.filter(a => !a.url && (a.failed || 0) >= 3).length;
+    $m("#mRecStat").textContent = [
+      au.length ? `녹음 파일 ${au.length}개 중 ${up}개 드라이브 저장됨${bad ? ` · 업로드 실패 ${bad}개 (종료 때 다시 시도)` : ""}` : (st.useRec === false ? "녹음 꺼짐" : "녹음은 15분마다 파일로 나눠 자동 저장돼요"),
+      SR ? "" : "이 브라우저는 받아쓰기 미지원 (크롬 권장)",
+      st.srNote || ""
+    ].filter(Boolean).join(" · ");
+  }
+  function navHtml() {
+    const b = (i, t) => `<button class="b ${st.cur === i ? "cur" : ""}" data-a="go" data-i="${i}">${t}</button>`;
+    return `<div class="anav">${b(-1, "개회·기타")}${st.agenda.map((a, i) => b(i, `${i + 1}. ${esc(String(a.title).replace(/^\[안건\s*\d+\]\s*/, "").slice(0, 14))}`)).join("")}</div>`;
+  }
+  function acardHtml(a, i) {
+    const cur = st.cur === i;
+    return `<div class="acard ${cur ? "cur" : ""}" id="mA${i}">
+      <div class="at">${i + 1}. ${esc(a.title)} ${a.no ? `<small style="color:var(--sub)">#${esc(a.no)}</small>` : `<small style="color:var(--sub)">(회의 중 추가)</small>`}</div>
+      <div class="mgrid">
+        <div><label>결과</label><select data-k="result" data-i="${i}">${RESULTS.map(r => `<option value="${r}" ${a.result === r ? "selected" : ""}>${r || "— 논의만 —"}</option>`).join("")}</select></div>
+        <div style="display:flex;align-items:flex-end">${cur ? `<span class="sub">🔴 지금 받아쓰는 안건</span>` : `<button class="b" data-a="go" data-i="${i}">이 안건으로 받아쓰기</button>`}</div>
+      </div>
+      <label>결정 내용 (회의록·액션리스트에 남는 문장)</label><textarea data-k="decision" data-i="${i}" placeholder="예: 회의록은 총무이사가 작성하고 회장·작성자가 서명 후 게시판 공개">${esc(a.decision)}</textarea>
+      <label>받아쓰기 (고쳐도 돼요)</label><textarea class="tr" data-k="transcript" data-i="${i}">${esc(a.transcript)}</textarea>
+    </div>`;
+  }
+  function paintLive() {
+    root.innerHTML = `
+      <div class="mcard"><h3>${st.meeting === "임시" ? "⚡" : "📌"} ${esc(ymdK(st.date))} ${esc(st.meeting)}회의</h3>
+        <div class="sub">${esc(st.place || "장소 미입력")} · 참석: ${esc(st.attendees || "미입력")} · 작성: ${esc(st.writer || "미입력")}</div>
+        <div class="consent">🔴 녹음 시작 전에 참석자에게 <b>"회의록 작성을 위해 녹음합니다"</b>라고 알려주세요. 녹음 중에는 이 화면을 켜 두고 탭을 닫지 마세요.</div></div>
+      ${recbarHtml()}
+      ${navHtml()}
+      <div class="acard ${st.cur === -1 ? "cur" : ""}" id="mA-1"><div class="at">개회·보고·기타 발언</div>
+        <label>받아쓰기</label><textarea class="tr" data-k="transcript" data-i="-1">${esc(st.opening)}</textarea></div>
+      ${st.agenda.map(acardHtml).join("")}
+      <div class="mcard"><div class="mrow"><input id="mAddT" placeholder="회의 중 추가할 안건 제목" style="flex:1;min-width:180px"><button class="b" data-a="addAg">＋ 안건 추가</button></div></div>
+      <div class="mrow" style="justify-content:space-between;margin:14px 0 40px">
+        <button class="b danger" data-a="toHome">← 목록 (초안은 저장돼요)</button>
+        <div style="display:flex;gap:6px"><button class="b" data-a="next">다음 안건 ▶</button><button class="b pri" data-a="finish">💾 회의 종료·저장</button></div>
+      </div>
+      <div id="mMsg"></div>`;
+    paintRec();
+    const ta = $m(`textarea[data-k="transcript"][data-i="${st.cur}"]`); if (ta) ta.scrollTop = ta.scrollHeight;
+  }
+  function goAgenda(i) {
+    st.cur = Math.max(-1, Math.min(st.agenda.length - 1, i));
+    if (st.cur >= 0 && st.agenda[st.cur].transcript === "") st.agenda[st.cur].transcript = `[${hm()}] ── 안건 시작 ──\n`;
+    saveDraft(true); paintLive();
+    const el = $m(`#mA${st.cur}`); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  const applyText = a => a.result === "의결" ? "완료 처리 · 다음 안건에서 빠짐" : a.result === "부결" ? "상태 보류 · 다음 안건에서 빠짐" : a.result === "보류" ? "다음 안건에 남김" : (a.decision ? "메모만 추가" : "변경 없음");
+  function paintFinish() {
+    const au = st.audio || [];
+    root.innerHTML = `<div class="mcard"><h3>💾 회의 종료·저장</h3>
+      <div class="sub">${esc(ymdK(st.date))} ${esc(st.meeting)}회의 · 안건 ${st.agenda.length}건 · 녹음 파일 ${au.length}개</div>
+      <label style="font-size:14px;color:var(--ink)"><input type="checkbox" id="mApply" checked style="width:auto"> 결정 사항을 액션리스트에 반영 (메모 맨 앞에 [${esc(md(st.date))} ${esc(st.meeting)}회의 결과] 기록)</label>
+      <div style="margin-top:8px">${st.agenda.map((a, i) => `<div class="agline"><b>${i + 1}. ${esc(a.title)}</b>
+        <span>${a.result ? `<span class="res-${a.result}">${a.result}</span>` : "논의만"}${a.decision ? " · " + esc(a.decision) : ""} → ${a.id ? applyText(a) : "회의록에만 기록"}</span></div>`).join("")}</div>
+      ${au.some(a => !a.url) ? `<div class="note">아직 드라이브에 안 올라간 녹음 ${au.filter(a => !a.url).length}개는 저장할 때 다시 올려요.</div>` : ""}
+      <div class="mrow" style="justify-content:space-between"><button class="b" data-a="back">← 회의 화면으로</button><button class="b pri" data-a="save">저장하기</button></div>
+      <div id="mMsg"></div></div>`;
+  }
+  async function doSave(btn) {
+    btn.disabled = true; btn.textContent = "저장 중…";
+    try {
+      if ((st.audio || []).some(a => !a.url)) { msg("녹음 파일을 드라이브에 올리는 중…"); await pump(true); }
+      const failed = (st.audio || []).filter(a => !a.url);
+      msg("회의록 저장 중…");
+      const r = await api({
+        action: "minutes_save", pin: getPin(), apply: $m("#mApply").checked,
+        minutes: {
+          id: st.id, date: st.date, meeting: st.meeting, place: st.place, attendees: st.attendees, writer: st.writer,
+          startedAt: st.startedAt || "", endedAt: st.endedAt || new Date().toISOString(), opening: st.opening || "",
+          agenda: st.agenda, audio: (st.audio || []).filter(a => a.url).map(a => ({ seq: a.seq, name: a.name, url: a.url })), folder: folderName()
+        }
+      });
+      const keepFailed = failed.length ? { failed, id: st.id } : null;
+      docData = r.minutes; st.saved = true; clearDraft();
+      listData = null;
+      try { await load(); } catch (e) {}
+      show("doc");
+      if (keepFailed) msg(`드라이브에 못 올린 녹음 ${keepFailed.failed.length}개가 이 기기에 남아 있어요. 아래 버튼으로 기기에 저장해 두세요.`), paintFailed(keepFailed.failed);
+      else msg(r.applied && r.applied.length ? `저장했어요. 액션리스트 ${r.applied.length}건에 결과를 반영했어요.` : "저장했어요.");
+    } catch (e) {
+      msg("저장하지 못했어요: " + e.message + " — 초안은 이 기기에 남아 있으니 다시 눌러주세요.");
+      btn.disabled = false; btn.textContent = "저장하기";
+      if (/비밀번호/.test(e.message)) setPin("");
+    }
+  }
+  function paintFailed(list) {
+    const el = $m("#mMsg"); if (!el) return;
+    el.insertAdjacentHTML("beforeend", `<div class="mrow noprint">${list.map(a => `<button class="b" data-a="dl" data-i="${a.seq}">⬇ ${esc(a.name)}</button>`).join("")}</div>`);
+  }
+
+  function paintDoc() {
+    const m = docData; if (!m) { show("home"); return; }
+    const t1 = m.startedAt ? hm(m.startedAt) : "", t2 = m.endedAt ? hm(m.endedAt) : "";
+    const ag = m.agenda || [];
+    root.innerHTML = `<div class="mrow noprint" style="justify-content:space-between">
+        <button class="b" data-a="toHome">← 회의록 목록</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <label style="font-size:13px"><input type="checkbox" id="mWithTr"> 받아쓰기 원문 포함</label>
+          <button class="b pri" data-a="print">🖨 인쇄 / PDF</button>
+          <button class="b danger" data-a="del">삭제</button></div></div>
+      <div id="mMsg"></div>
+      <div class="mdoc" id="mtgDoc">
+        <h2>입주자대표회의 회의록</h2>
+        <table>
+          <tr><th>회의명</th><td>이문아이파크자이 3단지 입주자대표회의 ${esc(m.meeting)}회의</td></tr>
+          <tr><th>일시</th><td>${esc(ymdK(m.date))}${t1 ? ` ${t1}` : ""}${t2 ? ` ~ ${t2}` : ""}</td></tr>
+          <tr><th>장소</th><td>${esc(m.place || "")}</td></tr>
+          <tr><th>참석자</th><td>${esc(m.attendees || "")}</td></tr>
+          <tr><th>작성자</th><td>${esc(m.writer || "")}</td></tr>
+        </table>
+        <h3 style="margin:16px 0 4px;font-size:15px">안건 및 결정 사항</h3>
+        <table><tr><th style="width:40px">번호</th><th style="width:44%">안건</th><th style="width:60px">결과</th><th>결정 내용</th></tr>
+          ${ag.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.title)}${a.no ? ` (#${esc(a.no)})` : ""}</td><td class="res-${esc(a.result)}">${esc(a.result || "논의")}</td><td>${esc(a.decision || "")}</td></tr>`).join("")}
+        </table>
+        <div id="mTrBlock" style="display:none">
+          <h3 style="margin:16px 0 4px;font-size:15px">회의 내용 (받아쓰기 원문, 참고용)</h3>
+          ${m.opening ? `<b>개회·기타</b><pre>${esc(m.opening)}</pre>` : ""}
+          ${ag.map((a, i) => a.transcript ? `<b>${i + 1}. ${esc(a.title)}</b><pre>${esc(a.transcript)}</pre>` : "").join("")}
+        </div>
+        <div class="sign"><div>회장 (서명)</div><div>작성자 (서명)</div><div>감사 (서명)</div></div>
+        <div class="noprint" style="margin-top:16px;font-size:13px">
+          ${(m.audio || []).length ? `🎧 녹음: ${(m.audio || []).map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>`).join(" · ")}<br>` : ""}
+          ${m.textUrl ? `📄 <a href="${esc(m.textUrl)}" target="_blank" rel="noopener">받아쓰기 전체 파일</a> · ` : ""}${m.folderUrl ? `📁 <a href="${esc(m.folderUrl)}" target="_blank" rel="noopener">드라이브 폴더</a>` : ""}
+        </div>
+      </div>`;
+  }
+
+  /* ---------- 이벤트 ---------- */
+  root.addEventListener("click", async e => {
+    const t = e.target.closest("[data-a]"); if (!t) return;
+    const a = t.dataset.a, i = +t.dataset.i;
+    if (a === "pin") {
+      const p = $m("#mPin").value.trim(); if (!p) return;
+      try { await api({ action: "check", pin: p }); setPin(p); show("home"); }
+      catch (er) { msg(er.message); }
+    }
+    if (a === "new") {
+      const meeting = $m("#mMeet").value;
+      st = { id: "m" + Date.now(), date: $m("#mDate").value || today(), meeting, place: $m("#mPlace").value.trim(), attendees: $m("#mAtt").value.trim(),
+        writer: $m("#mWriter").value.trim(), agenda: agendaFor(meeting), opening: "", cur: -1, audio: [], segN: 0, recMs: 0, saved: false };
+      saveDraft(true); show("live");
+    }
+    if (a === "resume") { st = loadDraft(); if (!st) return; show("live"); pump(); }
+    if (a === "discard") {
+      if (t.dataset.arm !== "1") { t.dataset.arm = "1"; t.textContent = "한 번 더 누르면 삭제 (녹음 포함)"; return; }
+      const d = loadDraft(); clearDraft();
+      if (d) for (let s = 1; s <= (d.segN || 0); s++) IDB.del(`${d.id}_${s}`).catch(() => {});
+      st = null; show("home");
+    }
+    if (a === "open") { docData = listData[i]; show("doc"); }
+    if (a === "start") startAll();
+    if (a === "pause") pauseAll();
+    if (a === "stop") stopAll();
+    if (a === "go") goAgenda(i);
+    if (a === "next") goAgenda(st.cur + 1);
+    if (a === "addAg") {
+      const v = $m("#mAddT").value.trim(); if (!v) return;
+      st.agenda.push({ id: "", no: "", title: v, result: "", decision: "", transcript: "" }); saveDraft(true); goAgenda(st.agenda.length - 1);
+    }
+    if (a === "toHome") { if (recOn) { msg("녹음 중에는 나갈 수 없어요. 먼저 ⏹ 정지를 눌러주세요."); return; } show("home"); }
+    if (a === "finish") { if (recOn) await stopAll(); show("finish"); }
+    if (a === "back") show("live");
+    if (a === "save") doSave(t);
+    if (a === "dl") downloadSeg(i);
+    if (a === "print") { $m("#mTrBlock").style.display = $m("#mWithTr").checked ? "" : "none"; window.print(); }
+    if (a === "del") {
+      if (t.dataset.arm !== "1") { t.dataset.arm = "1"; t.textContent = "한 번 더 누르면 삭제"; return; }
+      try { await api({ action: "minutes_delete", pin: getPin(), id: docData.id }); listData = null; docData = null; show("home"); msg("회의록을 삭제했어요. 드라이브의 녹음 파일은 그대로 남아 있어요."); }
+      catch (er) { msg("삭제하지 못했어요: " + er.message); }
+    }
+  });
+  root.addEventListener("input", e => {
+    const el = e.target; if (!st || !el.dataset || el.dataset.k === undefined) return;
+    const i = +el.dataset.i, k = el.dataset.k;
+    if (i < 0) { if (k === "transcript") st.opening = el.value; } else st.agenda[i][k] = el.value;
+    saveDraft();
+  });
+  root.addEventListener("change", e => { if (e.target.id === "mWithTr") $m("#mTrBlock").style.display = e.target.checked ? "" : "none"; });
+
+  /* ---------- 탭 연결 ---------- */
+  const baseRender = window.render;
+  window.render = function () {
+    const on = view === "minutes";
+    document.body.classList.toggle("mtg-on", on);
+    if (!on) return baseRender.apply(this, arguments);   // 다른 탭: 기존 화면 (회의 화면과 녹음은 그대로 유지)
+    if (typeof updateChrome === "function") try { updateChrome(); } catch (e) {}
+    if (screen && screen !== "gate" && root.innerHTML) return;   // 1분 자동 새로고침 때 회의 화면을 지우지 않음
+    if (!getPin()) return show("gate");
+    show(st && !st.saved ? "live" : "home");
+  };
+})();
