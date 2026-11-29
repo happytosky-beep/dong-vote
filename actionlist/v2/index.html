@@ -2,9 +2,17 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>이문아이파크자이 3단지 입대의 액션리스트 v2</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1013">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="3단지 라운지">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>3단지 라운지 · 이문아이파크자이</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f5f4f0;--card:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e4e2dc;--accent:#1f4e79;--hi:#c0392b;--mid:#b9770e;--lo:#7f8c8d;--ok:#2e7d4f;--wait:#8e44ad;}
 @media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#21211f;--ink:#ecebe7;--sub:#a3a29d;--line:#34332f;--accent:#7fb2e5;}}
@@ -90,12 +98,13 @@ button.danger{color:var(--hi);border-color:var(--hi)}
 #copyArea{width:100%;min-height:300px}
 @media (max-width:520px){.kpis{grid-template-columns:repeat(5,1fr);gap:5px}.kpi b{font-size:18px}.kpi span{font-size:11px}}
 </style>
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
 <body>
 <header>
   <div class="hrow">
   <div>
-    <h1>이문아이파크자이 3단지 입대의 액션리스트 <small style="font-size:12px;color:var(--sub)">v2</small></h1>
+    <h1>이문아이파크자이 3단지</h1>
     <div class="sub">입주민·동대표 전용 · 로그인 후 이용 <span id="sync"></span></div>
   </div>
   <button class="xbtn" id="xlsxBtn" title="현재 목록을 엑셀 파일로 받기">📥 엑셀 다운로드</button>
@@ -501,6 +510,7 @@ load();
 setInterval(()=>{if(!document.hidden&&window.ROLE&&!$("#edit").classList.contains("on"))load();},60000);
 </script>
 <script src="../minutes.js?v=4"></script>
-<script src="resident.js?v=3"></script>
+<script src="resident.js?v=4"></script>
+<script src="pwa.js?v=1"></script>
 </body>
 </html>

@@ -1,0 +1,160 @@
+/* ─────────────────────────────────────────────
+   3단지 Residents' Lounge 테마 — 차콜 · 샴페인 골드 · 아이보리
+   (index.html 기본 스타일과 minutes.js / resident.js 위에 덮어씀)
+   ───────────────────────────────────────────── */
+:root{
+  --bg:#0e1013; --bg2:#14171c; --card:#181b21; --card2:#1e2229;
+  --ink:#ede6d8; --sub:#a59e90; --mute:#6f6a60;
+  --line:#2b2f37; --gold:#c9ab6e; --gold2:#e2c98f; --goldline:rgba(201,171,110,.28);
+  --accent:#c9ab6e; --hi:#d98a7a; --mid:#c9a35a; --lo:#5e6570; --ok:#79ad8f; --wait:#9a8bc6;
+  --serif:"Noto Serif KR","Nanum Myeongjo",Georgia,serif;
+  --sans:"Noto Sans KR",system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1013;--card:#181b21;--ink:#ede6d8;--sub:#a59e90;--line:#2b2f37;--accent:#c9ab6e}}
+
+html,body{background:var(--bg)}
+body{
+  font-family:var(--sans);font-weight:400;color:var(--ink);letter-spacing:.01em;
+  background:
+    radial-gradient(1200px 600px at 50% -200px, rgba(201,171,110,.10), transparent 60%),
+    linear-gradient(180deg,#121419 0%,var(--bg) 420px);
+  background-attachment:fixed;
+}
+::selection{background:rgba(201,171,110,.35);color:#fff}
+
+/* ── 머리글 ── */
+header{padding:26px 18px 14px;border-bottom:1px solid var(--goldline);margin-bottom:6px}
+header h1{font-family:var(--serif);font-weight:600;font-size:21px;letter-spacing:.06em;color:var(--ink)}
+header h1 small{color:var(--gold)!important;font-family:var(--sans);letter-spacing:.2em;font-size:10px!important;vertical-align:middle;border:1px solid var(--goldline);border-radius:999px;padding:2px 7px;margin-left:6px}
+header .sub{color:var(--sub);letter-spacing:.08em;font-size:12px}
+header .sub::before{content:"RESIDENTS' LOUNGE";display:block;font-size:10px;letter-spacing:.42em;color:var(--gold);margin:0 0 6px}
+button.xbtn{background:transparent;color:var(--gold2);border:1px solid var(--goldline);box-shadow:none;font-weight:500;letter-spacing:.04em}
+button.xbtn:hover{background:rgba(201,171,110,.10);border-color:var(--gold)}
+
+/* ── 공통 글자 ── */
+.sub{color:var(--sub)}
+h3,.group-h,.agbox h3,.mcard h3,.rcard h3,.sheet h3{font-family:var(--serif);font-weight:600;letter-spacing:.03em}
+.group-h{color:var(--gold2);font-size:15px;border-bottom:1px solid var(--goldline);padding-bottom:6px;margin-top:24px}
+.group-h small{color:var(--sub)}
+
+/* ── 요약 숫자 ── */
+.kpi{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:14px 8px}
+.kpi b{font-family:var(--serif);font-weight:600;color:var(--ink);font-size:24px}
+.kpi span{color:var(--sub);letter-spacing:.12em}
+.kpi.on{outline:none;border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+
+/* ── 탭 ── */
+.tabs{gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.tab{background:transparent;border:1px solid transparent;color:var(--sub);border-radius:999px;letter-spacing:.04em;font-size:14px}
+.tab:hover{color:var(--ink);border-color:var(--line)}
+.tab.on{background:transparent;color:var(--gold2);border-color:var(--gold);box-shadow:0 0 18px rgba(201,171,110,.15)}
+
+/* ── 검색·필터·칩 ── */
+.bar input,.bar select{background:var(--bg2);border:1px solid var(--line);color:var(--ink);border-radius:12px}
+.bar input::placeholder{color:var(--mute)}
+.bar input:focus,.bar select:focus{outline:none;border-color:var(--gold)}
+.chip{background:transparent;border-color:var(--line);color:var(--sub)}
+.chip.on{background:var(--gold);color:#16130c;border-color:var(--gold)}
+
+/* ── 카드 ── */
+.item{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-left:3px solid var(--lo);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.item.p-높음{border-left-color:var(--hi)}.item.p-보통{border-left-color:var(--mid)}
+.ititle{font-weight:500;color:var(--ink)}
+.no{color:var(--gold)}
+.tag{background:transparent;border-color:var(--line);color:var(--sub)}
+.st{color:#111!important}
+.st-미착수{background:#8e8a80}.st-진행중{background:#7fa3c8}.st-회신대기{background:var(--wait)}.st-완료{background:var(--ok)}.st-보류{background:#6a6f78}
+.agtag{color:var(--gold2);border-color:var(--goldline)}
+.letter{color:var(--hi);border-color:rgba(217,138,122,.45)}
+.ibody{border-top-color:var(--line)}
+.row h4{color:var(--gold);letter-spacing:.1em}
+.row.quick p{background:rgba(121,173,143,.10)}
+.row.resolve p{background:rgba(201,171,110,.08)}
+
+/* ── 안건 상자 ── */
+.agbox{background:linear-gradient(180deg,#1c1f25,#16191e);border:1px solid var(--gold);border-radius:16px;padding:16px 16px 10px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
+.agbox h3{color:var(--gold2)}
+.agbox.urgent{border-color:#c77a6c}.agbox.urgent h3{color:#e6a093}
+.agline{border-top-color:var(--line)}
+.agline span{color:var(--sub)}
+
+/* ── 버튼 ── */
+button.b{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:10px;letter-spacing:.02em}
+button.b:hover{border-color:var(--gold);color:var(--gold2)}
+button.pri,html body button.b.pri{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#16130c;border-color:var(--gold);font-weight:600}
+button.pri:hover{filter:brightness(1.06);color:#16130c}
+button.danger{color:var(--hi);border-color:rgba(217,138,122,.45)}
+.fab{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#16130c;box-shadow:0 10px 30px rgba(201,171,110,.25),0 2px 6px rgba(0,0,0,.4);letter-spacing:.04em}
+.acts select{background:var(--bg2);color:var(--ink);border-color:var(--line)}
+
+/* ── 알림·빈 화면 ── */
+.note{background:var(--card);border-color:var(--goldline);color:var(--ink)}
+.empty{color:var(--sub)}
+
+/* ── 모달 ── */
+.modal{background:rgba(5,6,8,.72);backdrop-filter:blur(4px)}
+.sheet{background:var(--card);border:1px solid var(--goldline);border-bottom:none;box-shadow:0 -20px 60px rgba(0,0,0,.5)}
+.sheet label{color:var(--gold);letter-spacing:.08em}
+.sheet input,.sheet select,.sheet textarea{background:var(--bg2);border-color:var(--line);color:var(--ink)}
+.sheet input:focus,.sheet select:focus,.sheet textarea:focus{outline:none;border-color:var(--gold)}
+
+/* ── 의견함 (v2) ── */
+.intro{background:linear-gradient(180deg,var(--card2),var(--card));border-color:var(--goldline)}
+.adm{background:var(--bg2)}
+.adm textarea,.adm input,.adm select{background:var(--card);border-color:var(--line);color:var(--ink)}
+.like.on{background:var(--gold);color:#16130c;border-color:var(--gold)}
+
+/* ── 회의록·입주민 화면 (minutes.js · resident.js) ── */
+html body .mcard,html body .rcard,html body .acard{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+html body .acard.cur{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset,0 10px 30px rgba(0,0,0,.25)}
+html body .mcard label,html body .rcard label,html body .acard label{color:var(--gold);letter-spacing:.08em}
+html body .mcard input,html body .mcard select,html body .mcard textarea,html body .acard input,html body .acard select,html body .acard textarea,html body .rcard input,html body .rcard select,html body .rcard textarea{background:var(--bg2);border-color:var(--line);color:var(--ink)}
+html body .recbar{background:rgba(24,27,33,.92);backdrop-filter:blur(8px);border-color:var(--goldline)}
+html body .recbar.on{border-color:#c77a6c}
+html body .anav button.cur,html body .anav .b.cur{background:transparent;color:var(--gold2);border-color:var(--gold)}
+html body .consent{background:rgba(199,122,108,.08);border-color:rgba(199,122,108,.35)}
+html body .rconsent,html body .picklist{background:var(--bg2)}
+html body .rbadge{border-color:var(--goldline);background:transparent;color:var(--sub)}
+html body .rbadge.approved{background:var(--gold);color:#16130c;border-color:var(--gold)}
+html body .rbadge.pending{background:transparent;color:var(--gold2);border-color:var(--gold)}
+html body #plan iframe{border-color:var(--goldline);border-radius:16px}
+
+/* ── 로그인 (라운지 입구) ── */
+body.gate-on header{display:none}
+body.gate-on main{max-width:520px;padding-top:6vh}
+html body .rgate{text-align:center;padding:34px 22px 26px;background:
+  radial-gradient(500px 220px at 50% 0, rgba(201,171,110,.16), transparent 70%),
+  linear-gradient(180deg,#1b1e24,#15181d);border:1px solid var(--goldline);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+html body .rgate::before{content:"";display:block;width:54px;height:54px;margin:0 auto 14px;border:1px solid var(--gold);border-radius:50%;
+  background:radial-gradient(circle at 50% 50%, rgba(201,171,110,.25), transparent 65%)}
+html body .rgate h2{font-family:var(--serif);font-weight:600;font-size:23px;letter-spacing:.12em;color:var(--ink);margin:0 0 6px}
+html body .rgate h3{font-family:var(--sans);font-weight:400;font-size:11px;letter-spacing:.5em;color:var(--gold);margin:0 0 18px;text-transform:uppercase}
+html body .rgate .sub{font-size:13px;line-height:1.75;max-width:380px;margin:0 auto}
+html body .rgate .rrow{justify-content:center;margin-top:22px}
+html body .kakao{border-radius:12px;padding:13px 22px;box-shadow:0 8px 24px rgba(254,229,0,.12)}
+html body .rgate .rconsent{background:transparent;border-top:1px solid var(--line);border-radius:0;margin-top:20px;padding-top:12px}
+html body .rgate + #rMsg + details,html body details.rcard{background:transparent;border:1px solid var(--line);box-shadow:none}
+html body details.rcard summary{cursor:pointer;color:var(--sub);letter-spacing:.04em}
+
+/* ── 설치 안내 ── */
+.installbar{display:none;align-items:center;gap:10px;justify-content:space-between;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--goldline);border-radius:14px;padding:10px 14px;margin:10px 0;font-size:13px;color:var(--sub)}
+.installbar.on{display:flex}
+.installbar b{color:var(--gold2);font-weight:500}
+.installbar button{white-space:nowrap;flex:none}
+
+/* ── 앱으로 실행할 때 상태표시줄·홈바 여백 ── */
+header{padding-top:calc(26px + env(safe-area-inset-top,0px))}
+body.gate-on main{padding-top:calc(6vh + env(safe-area-inset-top,0px))}
+.fab{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+
+/* ── 휴대폰 ── */
+@media (max-width:520px){
+  header{padding:20px 14px 12px}
+  header h1{font-size:18px}
+  .kpi{padding:10px 4px}.kpi b{font-size:19px}
+  .tab{font-size:13px;padding:8px 10px}
+  html body .rgate{padding:28px 16px 22px;border-radius:18px}
+  html body .rgate h2{font-size:20px}
+}

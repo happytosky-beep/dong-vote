@@ -19,7 +19,7 @@
   const css = `
   body.res-on #out,body.res-on .bar,body.res-on .chips,body.res-on #kpis,body.res-on .fab,body.res-on main>.acts{display:none!important}
   #res{display:none}body.res-on #res,body.gate-on #res{display:block}
-  body.gate-on main>*:not(#res),body.gate-on .fab,body.gate-on #xlsxBtn,body.gate-on #sync{display:none!important}
+  body.gate-on main>*:not(#res):not(.installbar),body.gate-on .fab,body.gate-on #xlsxBtn,body.gate-on #sync{display:none!important}
   body.role-resident .tab[data-v=plan],body.role-resident .tab[data-v=list],body.role-resident .tab[data-v=contact],body.role-resident .tab[data-v=owner],
   body.role-resident #kpis,body.role-resident .bar,body.role-resident .chips,body.role-resident #xlsxBtn,body.role-resident main>.acts{display:none!important}
   .rgate h2{margin:6px 0 4px;font-size:20px}
@@ -108,9 +108,9 @@
     const t = token();
     let h = "";
     if (mode === "loading") h = `<div class="rcard"><h3>🏠 입주민 인증</h3><div class="sub">카카오 로그인 확인 중…</div></div>`;
-    else if (!t || !me) h = `<div class="rcard rgate"><h2>이문아이파크자이 3단지</h2><h3>🏠 입주민 로그인</h3>
-        <div class="sub">입주민 의견함과 회의 안건은 인증된 입주민만 볼 수 있어요. 카카오로 로그인한 뒤 동·호수와 관리비 고지서 사진으로 인증을 신청해 주세요. 입대의가 확인 후 승인합니다.</div>
-        <div class="rrow"><button class="kakao" data-a="kakao">💬 카카오로 로그인</button></div>
+    else if (!t || !me) h = `<div class="rcard rgate"><h2>이문아이파크자이 3단지</h2><h3>Residents' Lounge</h3>
+        <div class="sub">입주민과 입주자대표회의를 위한 전용 공간입니다.<br>카카오로 입장한 뒤 동·호수와 관리비 고지서로 입주민 인증을 신청해 주세요. 입대의 확인 후 이용하실 수 있습니다.</div>
+        <div class="rrow"><button class="kakao" data-a="kakao">💬 카카오로 입장하기</button></div>
         <div class="rconsent">카카오에서는 <b>닉네임과 회원 번호</b>만 받아요. 이름·전화번호·이메일은 받지 않아요.</div></div>`;
     else {
       const s = me.status || "none";
