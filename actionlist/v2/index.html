@@ -110,6 +110,7 @@ button.danger{color:var(--hi);border-color:var(--hi)}
     <button class="tab" data-v="contact">연락처별</button>
     <button class="tab" data-v="owner">담당자별</button>
     <button class="tab" data-v="minutes">📝 회의록</button>
+    <button class="tab" data-v="resident">🏠 입주민</button>
   </div>
   <div class="bar">
     <input id="q" placeholder="검색 (예: 조합, CCTV, 307동)">
@@ -485,5 +486,6 @@ load();
 setInterval(()=>{if(!document.hidden&&!$("#edit").classList.contains("on"))load();},60000);
 </script>
 <script src="../minutes.js?v=3"></script>
+<script src="resident.js?v=1"></script>
 </body>
 </html>

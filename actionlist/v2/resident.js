@@ -1,0 +1,215 @@
+/* 입주민 인증 (v2 전용) — 카카오 로그인 → 동·호 + 관리비 고지서 사진 신청 → 입대의 승인
+ * 페이지 전역 사용: view, render, api, getPin, esc, flash
+ */
+(function () {
+  const KAKAO_REST_KEY = "a9189c8d7ef5a32d34bc9e70d349bf44";              // 공개되는 로그인용 키 (client_id)
+  const REDIRECT = "https://happytosky-beep.github.io/dong-vote/actionlist/v2/";
+  const TK = "ipdae_res_token", ME = "ipdae_res_me";
+  const $r = s => document.querySelector(s);
+  const ls = { get: k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+  const token = () => ls.get(TK);
+  let me = null; try { me = JSON.parse(ls.get(ME) || "null"); } catch (e) {}
+  let adminList = null, busy = false;
+  const STATUS = { none: "인증 신청 전", pending: "⏳ 승인 대기 중", approved: "✅ 인증된 입주민", rejected: "↩ 반려됨", revoked: "⛔ 인증 취소됨" };
+
+  /* ---------- 스타일·영역 ---------- */
+  const css = `
+  body.res-on #out,body.res-on .bar,body.res-on .chips,body.res-on #kpis,body.res-on .fab,body.res-on main>.acts{display:none!important}
+  #res{display:none}body.res-on #res{display:block}
+  .rcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+  .rcard h3{margin:0 0 6px;font-size:16px}
+  .rcard label{display:block;font-size:12px;color:var(--sub);margin:8px 0 3px}
+  .rcard input,.rcard select,.rcard textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+  .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .kakao{background:#FEE500;color:#191919;border:none;border-radius:10px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+  .rbadge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:var(--bg);border:1px solid var(--line)}
+  .rbadge.approved{background:#2e7d4f;color:#fff;border-color:#2e7d4f}.rbadge.pending{background:#b9770e;color:#fff;border-color:#b9770e}
+  .rconsent{font-size:12px;color:var(--sub);background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:8px;line-height:1.6}
+  .rconsent label{display:flex!important;gap:6px;align-items:flex-start;color:var(--ink)!important;font-size:13px!important}
+  .rconsent input{width:auto!important;margin-top:3px}
+  .rprev{max-width:100%;max-height:260px;border-radius:8px;margin-top:8px;display:block}
+  .rapp{border-top:1px dashed var(--line);padding:10px 0}
+  .rapp:first-child{border-top:none}
+  .rapp img{max-width:100%;max-height:420px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:zoom-in}
+  .rapp img.big{max-height:none}`;
+  const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+  const root = document.createElement("section"); root.id = "res";
+  const out = document.getElementById("out"); out.parentNode.insertBefore(root, out.nextSibling);
+  let lastMsg = "";
+  function msg(t) { lastMsg = t || ""; const el = $r("#rMsg"); if (el) el.innerHTML = t ? `<div class="note">${esc(t)}</div>` : ""; }
+
+  /* ---------- 서버 호출 (입주민 토큰 자동 첨부) ---------- */
+  const baseApi = window.api;
+  window.api = function (body) { if (body && !body.token && token()) body.token = token(); return baseApi(body); };
+  async function rapi(body) {
+    try { return await api(body); }
+    catch (e) { if (/로그인이 필요/.test(e.message)) { ls.del(TK); ls.del(ME); me = null; } throw e; }
+  }
+  function saveMe(m) { me = m; ls.set(ME, JSON.stringify(m)); }
+
+  /* ---------- 카카오 로그인 ---------- */
+  function kakaoStart() {
+    const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try { sessionStorage.setItem("ipdae_res_state", state); } catch (e) {}
+    location.href = "https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=" + encodeURIComponent(KAKAO_REST_KEY) +
+      "&redirect_uri=" + encodeURIComponent(REDIRECT) + "&state=" + encodeURIComponent(state);
+  }
+  async function handleReturn() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("code") && !q.has("error")) return false;
+    const code = q.get("code"), stt = q.get("state");
+    history.replaceState(null, "", location.pathname);       // 주소창에서 code 지우기
+    let saved = ""; try { saved = sessionStorage.getItem("ipdae_res_state") || ""; sessionStorage.removeItem("ipdae_res_state"); } catch (e) {}
+    openTab();
+    if (!code) { paint(); msg("카카오 로그인을 취소했어요."); return true; }
+    if (!saved || saved !== stt) { paint(); msg("로그인 확인 값이 맞지 않아요. 다시 로그인해 주세요."); return true; }
+    paint("loading");
+    try { const r = await rapi({ action: "res_login", provider: "kakao", code, redirect: REDIRECT }); ls.set(TK, r.token); saveMe(r.me); paint(); msg(r.me.status === "approved" ? "로그인했어요." : "로그인했어요. 아래에서 입주민 인증을 신청해 주세요."); }
+    catch (e) { paint(); msg(e.message); }
+    return true;
+  }
+  function openTab() {
+    view = "resident";
+    document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.v === "resident"));
+    render();
+  }
+
+  /* ---------- 사진 줄이기 (최대 1600px JPEG) ---------- */
+  function shrink(file) {
+    return new Promise((ok, no) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const m = 1600, s = Math.min(1, m / Math.max(img.width, img.height));
+        const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => no(new Error("사진을 읽지 못했어요. JPG나 PNG 사진을 올려주세요."));
+      img.src = url;
+    });
+  }
+  let photoData = "";
+
+  /* ---------- 화면 ---------- */
+  function paint(mode) {
+    const t = token();
+    let h = "";
+    if (mode === "loading") h = `<div class="rcard"><h3>🏠 입주민 인증</h3><div class="sub">카카오 로그인 확인 중…</div></div>`;
+    else if (!t || !me) h = `<div class="rcard"><h3>🏠 입주민 인증</h3>
+        <div class="sub">이문아이파크자이 3단지 입주민 전용 기능을 쓰려면 카카오로 로그인한 뒤 동·호수와 관리비 고지서 사진으로 인증을 신청해 주세요. 입대의가 확인 후 승인합니다.</div>
+        <div class="rrow"><button class="kakao" data-a="kakao">💬 카카오로 로그인</button></div>
+        <div class="rconsent">카카오에서는 <b>닉네임과 회원 번호</b>만 받아요. 이름·전화번호·이메일은 받지 않아요.</div></div>`;
+    else {
+      const s = me.status || "none";
+      h = `<div class="rcard"><h3>🏠 ${esc(me.nickname || "입주민")}님 <span class="rbadge ${esc(s)}">${STATUS[s] || s}</span></h3>
+        ${s === "approved" ? `<div class="sub">${esc(me.dong)}동 ${esc(me.ho)}호 · 입주민 전용 기능을 쓸 수 있어요.</div>` : ""}
+        ${s === "pending" ? `<div class="sub">${esc(me.dong)}동 ${esc(me.ho)}호로 신청했어요. 입대의가 고지서 사진을 확인한 뒤 승인해요. 승인되면 이 화면에 표시돼요.</div>` : ""}
+        ${s === "rejected" || s === "revoked" ? `<div class="sub">사유: ${esc(me.reason || "-")} · 내용을 확인하고 다시 신청해 주세요.</div>` : ""}
+        <div class="rrow"><button class="b" data-a="refresh">상태 새로고침</button><button class="b" data-a="logout">로그아웃</button><button class="b danger" data-a="leave">인증 정보 삭제(탈퇴)</button></div></div>
+        ${s !== "approved" && s !== "pending" ? applyHtml() : ""}`;
+    }
+    root.innerHTML = h + `<div id="rMsg">${lastMsg ? `<div class="note">${esc(lastMsg)}</div>` : ""}</div>` + (getPin() ? adminHtml() : "");
+    if (getPin() && adminList === null) loadAdmin();
+  }
+  function applyHtml() {
+    return `<div class="rcard"><h3>📝 입주민 인증 신청</h3>
+      <div class="rgrid"><div><label>동</label><input id="rDong" inputmode="numeric" placeholder="예: 305"></div><div><label>호</label><input id="rHo" inputmode="numeric" placeholder="예: 1203"></div></div>
+      <label>관리비 고지서 사진</label><input id="rPhoto" type="file" accept="image/*">
+      <div class="sub" style="margin-top:4px">📷 <b>동·호수와 이름이 보이게</b> 찍고, <b>금액 등 나머지는 가려도 돼요.</b></div>
+      <img id="rPrev" class="rprev" alt="" hidden>
+      <div class="rconsent">
+        <b>개인정보 수집·이용 안내</b><br>
+        · 수집 항목: 카카오 회원 번호·닉네임, 동·호수, 관리비 고지서 사진<br>
+        · 이용 목적: 입주민 여부 확인과 입주민 전용 서비스 제공<br>
+        · 보관: 고지서 사진은 입대의 확인(승인·반려) 즉시 삭제, 회원 번호·동·호수는 탈퇴하거나 입주민 자격이 끝날 때까지<br>
+        · 동의하지 않을 수 있으며, 이 경우 입주민 전용 기능을 쓸 수 없어요.
+        <label style="margin-top:6px"><input type="checkbox" id="rAgree"> 위 내용에 동의합니다</label>
+      </div>
+      <div class="rrow"><button class="b pri" data-a="apply">인증 신청</button></div></div>`;
+  }
+  function adminHtml() {
+    const L = adminList || [];
+    const pend = L.filter(x => x.status === "pending"), done = L.filter(x => x.status !== "pending");
+    return `<div class="rcard"><h3>🔑 입주민 승인 (입대의)</h3>
+      <div class="sub">고지서 사진의 동·호수와 신청한 동·호수를 대조해 승인하세요. 승인·반려하면 사진은 바로 삭제돼요.</div>
+      ${adminList === null ? `<div class="sub" style="margin-top:8px">불러오는 중…</div>` : ""}
+      ${adminList && !pend.length ? `<div class="sub" style="margin-top:8px">대기 중인 신청이 없어요.</div>` : ""}
+      ${pend.map(x => `<div class="rapp"><b>${esc(x.dong)}동 ${esc(x.ho)}호</b> <span class="sub">· ${esc(x.nickname || "")} · 신청 ${esc(String(x.appliedAt).slice(0, 10))}</span>
+        ${x.photo ? `<img src="${x.photo}" alt="관리비 고지서" data-a="zoom">` : `<div class="sub">사진을 불러오지 못했어요</div>`}
+        <div class="rrow"><button class="b pri" data-a="approve" data-k="${esc(x.key)}">✅ 승인</button>
+          <input placeholder="반려 사유 (예: 동·호수 불일치)" data-r="${esc(x.key)}" style="flex:1;min-width:160px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit">
+          <button class="b danger" data-a="reject" data-k="${esc(x.key)}">반려</button></div></div>`).join("")}
+      ${done.length ? `<details style="margin-top:10px"><summary class="sub">처리된 입주민 ${done.length}명</summary>
+        ${done.map(x => `<div class="rapp" style="font-size:13px">${esc(x.dong)}동 ${esc(x.ho)}호 · ${esc(x.nickname || "")} · ${STATUS[x.status] || x.status}${x.reason ? " (" + esc(x.reason) + ")" : ""}
+          ${x.status === "approved" ? ` <button class="b" data-a="revoke" data-k="${esc(x.key)}" style="padding:3px 8px;font-size:12px">인증 취소</button>` : ""}</div>`).join("")}</details>` : ""}
+      <div class="rrow"><button class="b" data-a="adminReload">새로고침</button></div></div>`;
+  }
+  async function loadAdmin() {
+    try { const r = await api({ action: "res_list", pin: getPin() }); adminList = r.residents || []; }
+    catch (e) { adminList = []; msg("승인 목록을 불러오지 못했어요: " + e.message); }
+    if (view === "resident") paint();
+  }
+
+  /* ---------- 이벤트 ---------- */
+  root.addEventListener("change", async e => {
+    if (e.target.id !== "rPhoto") return;
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { photoData = await shrink(f); const p = $r("#rPrev"); p.src = photoData; p.hidden = false; msg(""); }
+    catch (er) { photoData = ""; msg(er.message); }
+  });
+  root.addEventListener("click", async e => {
+    const t = e.target.closest("[data-a]"); if (!t || busy) return;
+    const a = t.dataset.a;
+    if (a === "kakao") return kakaoStart();
+    if (a === "zoom") { t.classList.toggle("big"); return; }
+    busy = true;
+    try {
+      if (a === "logout") { ls.del(TK); ls.del(ME); me = null; paint(); msg("로그아웃했어요."); }
+      if (a === "refresh") { const r = await rapi({ action: "res_me" }); saveMe(r.me); paint(); msg("최신 상태예요."); }
+      if (a === "leave") {
+        if (t.dataset.arm !== "1") { t.dataset.arm = "1"; t.textContent = "한 번 더 누르면 인증 정보 삭제"; return; }
+        await rapi({ action: "res_leave" }); ls.del(TK); ls.del(ME); me = null; paint(); msg("인증 정보를 삭제했어요.");
+      }
+      if (a === "apply") {
+        const dong = ($r("#rDong").value || "").replace(/[^0-9]/g, ""), ho = ($r("#rHo").value || "").replace(/[^0-9]/g, "");
+        if (!dong || !ho) { msg("동과 호수를 숫자로 입력해 주세요."); return; }
+        if (!photoData) { msg("관리비 고지서 사진을 올려주세요."); return; }
+        if (!$r("#rAgree").checked) { msg("개인정보 수집·이용에 동의해야 신청할 수 있어요."); return; }
+        t.disabled = true; t.textContent = "신청 중…";
+        const r = await rapi({ action: "res_apply", dong, ho, mime: "image/jpeg", photo: photoData.split(",")[1] });
+        photoData = ""; saveMe(r.me); paint(); msg("신청했어요. 입대의 승인을 기다려 주세요.");
+      }
+      if (a === "approve" || a === "reject") {
+        const k = t.dataset.k, reason = a === "reject" ? ((root.querySelector(`input[data-r="${CSS.escape(k)}"]`) || {}).value || "").trim() : "";
+        if (a === "reject" && !reason) { msg("반려 사유를 적어주세요. 신청한 분에게 보여요."); return; }
+        await api({ action: "res_decide", pin: getPin(), key: k, decision: a === "approve" ? "approve" : "reject", reason });
+        adminList = null; paint(); msg(a === "approve" ? "승인했어요. 고지서 사진은 삭제됐어요." : "반려했어요. 고지서 사진은 삭제됐어요.");
+      }
+      if (a === "revoke") {
+        if (t.dataset.arm !== "1") { t.dataset.arm = "1"; t.textContent = "한 번 더 누르면 취소"; return; }
+        await api({ action: "res_revoke", pin: getPin(), key: t.dataset.k, reason: "입대의 인증 취소" }); adminList = null; paint();
+      }
+      if (a === "adminReload") { adminList = null; paint(); }
+    } catch (er) { msg(er.message); if (t.dataset && t.dataset.a === "apply") { t.disabled = false; t.textContent = "인증 신청"; } }
+    finally { busy = false; }
+  });
+
+  /* ---------- 탭 연결 ---------- */
+  const prevRender = window.render;
+  window.render = function () {
+    const on = view === "resident";
+    document.body.classList.toggle("res-on", on);
+    if (!on) return prevRender.apply(this, arguments);
+    document.body.classList.remove("mtg-on");
+    if (typeof updateChrome === "function") try { updateChrome(); } catch (e) {}
+    if (root.innerHTML) return;                         // 1분 자동 새로고침 때 입력 중인 화면 유지
+    paint();
+  };
+  document.querySelectorAll('.tab[data-v="resident"]').forEach(b => b.addEventListener("click", () => { root.innerHTML = ""; lastMsg = ""; }, true));
+
+  handleReturn().then(done => {
+    if (!done && token() && me && me.status === "pending") rapi({ action: "res_me" }).then(r => saveMe(r.me)).catch(() => {});
+  });
+})();
