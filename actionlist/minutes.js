@@ -27,9 +27,10 @@
   .mcard h3{margin:0 0 6px;font-size:16px}
   .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   @media (max-width:520px){.mgrid{grid-template-columns:1fr}}
-  .mcard label{display:block;font-size:12px;color:var(--sub);margin:8px 0 3px}
-  .mcard input,.mcard select,.mcard textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
-  .mcard textarea{min-height:70px}
+  .mcard label,.acard label{display:block;font-size:12px;color:var(--sub);margin:8px 0 3px}
+  .mcard input,.mcard select,.mcard textarea,.acard input,.acard select,.acard textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+  .mcard textarea,.acard textarea{min-height:70px}
+  .mrow label{display:inline-flex;align-items:center;gap:4px;margin:0}.mrow label input{width:auto}
   .mrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
   .recbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;box-shadow:0 2px 10px rgba(0,0,0,.08)}
   .recbar.on{border-color:#c0392b}
@@ -222,7 +223,7 @@
   function stopSR() { srWant = false; try { rec && rec.stop(); } catch (e) {} const el = $m("#mInterim"); if (el) el.textContent = ""; }
 
   function addText(t) {
-    const line = `[${hm()}] ${t}\n`;
+    const line = `[${hm()}] ${st.speaker ? st.speaker + ": " : ""}${t}\n`;
     if (st.cur < 0) st.opening = (st.opening || "") + line; else st.agenda[st.cur].transcript = (st.agenda[st.cur].transcript || "") + line;
     const ta = $m(`textarea[data-k="transcript"][data-i="${st.cur}"]`);
     if (ta) {
@@ -367,17 +368,93 @@
       <label>받아쓰기 (고쳐도 돼요)</label><textarea class="tr" data-k="transcript" data-i="${i}">${esc(a.transcript)}</textarea>
     </div>`;
   }
+  /* ---------- 발언자 버튼 ---------- */
+  function speakers() {
+    if (!st.speakers) st.speakers = String(st.attendees || "").split(/[,，、]/).map(s => s.replace(/\(.*?\)|（.*?）/g, "").trim()).filter(Boolean);
+    return st.speakers;
+  }
+  function spkHtml() {
+    const b = (name, label) => `<button class="b ${(st.speaker || "") === name ? "cur" : ""}" data-a="spk" data-n="${esc(name)}">${esc(label || name)}</button>`;
+    return `<div class="mcard spk"><div class="sub" style="margin-bottom:6px">🗣 지금 말하는 사람을 누르면 받아쓰기에 이름이 붙어요 ${st.speaker ? `— <b>${esc(st.speaker)}</b> 발언 중` : ""}</div>
+      <div class="anav">${b("", "구분 없음")}${speakers().map(n => b(n)).join("")}
+        <input id="mSpkNew" placeholder="＋ 이름" style="width:90px;flex:none;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit"><button class="b" data-a="spkAdd">추가</button></div></div>`;
+  }
+  function paintSpk() { const el = root.querySelector(".mcard.spk"); if (el) el.outerHTML = spkHtml(); }
+
+  /* ---------- Claude로 정리 ---------- */
+  function claudePrompt() {
+    const agenda = st.agenda.map((a, i) => [
+      `[안건 ${i + 1}] ${a.title}${a.no ? ` (#${a.no})` : ""}`,
+      (a.result || a.decision) ? `(지금 적힌 결과: ${a.result || "없음"} / 결정: ${a.decision || "없음"})` : "",
+      `받아쓰기:\n${(a.transcript || "").trim() || "(없음)"}`
+    ].filter(Boolean).join("\n")).join("\n\n");
+    return `다음은 아파트 입주자대표회의 회의를 자동 음성인식으로 받아쓴 기록입니다. 오타·누락·잘못 인식된 단어가 있을 수 있습니다.
+안건별로 회의록에 남길 결과와 결정 내용을 정리해 주세요.
+
+[규칙]
+- result는 "의결"(찬성으로 결정됨), "부결"(반대로 결정되지 않음), "보류"(다음에 다시 논의), ""(결정 없이 논의만) 중 하나
+- decision은 회의록에 남길 결정 내용 1~3문장. 받아쓰기에 있으면 담당자·할 일·기한을 포함
+- 받아쓰기에 근거가 없는 내용은 지어내지 말고 result와 decision을 빈 문자열로
+- "지금 적힌 결과"가 있으면 참고하되 받아쓰기와 다르면 받아쓰기를 따름
+- 답변은 아래 형식의 JSON 코드 블록 하나와, 그 아래 확인이 필요한 점을 짧게 목록으로
+
+\`\`\`json
+{"agenda":[{"n":1,"result":"의결","decision":"…"},{"n":2,"result":"","decision":""}]}
+\`\`\`
+
+[회의 정보]
+${ymdK(st.date)} ${st.meeting}회의 / 장소: ${st.place || "-"} / 참석: ${st.attendees || "-"}
+
+[개회·기타]
+${(st.opening || "").trim() || "(없음)"}
+
+${agenda}`;
+  }
+  function claudeHtml() {
+    return `<div class="mcard" id="mClaude"><h3>🤖 Claude로 정리</h3>
+      <div class="sub">① 요청문을 복사해 Claude 채팅에 붙여넣고 → ② Claude 답변을 그대로 아래 칸에 붙여넣은 뒤 「적용」을 누르면 안건별 결과·결정 내용이 채워져요. 적용 후 꼭 확인하고 고쳐주세요.</div>
+      <div class="mrow"><button class="b pri" data-a="aiCopy">① 정리 요청문 복사</button><button class="b" data-a="aiOpen">Claude 열기 ↗</button></div>
+      <textarea id="mAiOut" readonly style="display:none;min-height:120px;margin-top:8px"></textarea>
+      <label>② Claude 답변 붙여넣기</label><textarea id="mAiIn" placeholder="Claude 답변 전체를 붙여넣으세요"></textarea>
+      <div class="mrow"><button class="b" data-a="aiApply">적용</button></div></div>`;
+  }
+  function parseAi(s) {
+    const m = String(s).match(/```(?:json)?\s*([\s\S]*?)```/), j = m ? m[1] : String(s);
+    const a = j.indexOf("{"), b = j.lastIndexOf("}");
+    if (a < 0 || b < a) throw new Error("답변에서 {\"agenda\": …} 부분을 찾지 못했어요.");
+    const d = JSON.parse(j.slice(a, b + 1));
+    if (!d || !Array.isArray(d.agenda)) throw new Error("답변 형식이 달라요 (agenda 목록이 없어요).");
+    return d.agenda;
+  }
+  function applyAi() {
+    let list; try { list = parseAi($m("#mAiIn").value); } catch (e) { msg("적용하지 못했어요: " + e.message); return; }
+    let n = 0;
+    list.forEach(x => {
+      const i = (+x.n) - 1; if (!(i >= 0 && i < st.agenda.length)) return;
+      let r = String(x.result || "").trim(); if (r === "논의") r = "";
+      if (RESULTS.includes(r)) st.agenda[i].result = r;
+      if (x.decision != null) st.agenda[i].decision = String(x.decision).trim();
+      n++;
+    });
+    saveDraft(true);
+    if (screen === "finish") paintFinish(); else paintLive();
+    msg(n ? `안건 ${n}건에 결과·결정 내용을 채웠어요. 내용을 확인하고 고쳐주세요.` : "채울 안건을 찾지 못했어요. 답변의 n(안건 번호)을 확인해 주세요.");
+    const el = $m("#mMsg"); if (el) el.scrollIntoView({ block: "center" });
+  }
+
   function paintLive() {
     root.innerHTML = `
       <div class="mcard"><h3>${st.meeting === "임시" ? "⚡" : "📌"} ${esc(ymdK(st.date))} ${esc(st.meeting)}회의</h3>
         <div class="sub">${esc(st.place || "장소 미입력")} · 참석: ${esc(st.attendees || "미입력")} · 작성: ${esc(st.writer || "미입력")}</div>
         <div class="consent">🔴 녹음 시작 전에 참석자에게 <b>"회의록 작성을 위해 녹음합니다"</b>라고 알려주세요. 녹음 중에는 이 화면을 켜 두고 탭을 닫지 마세요.</div></div>
       ${recbarHtml()}
+      ${spkHtml()}
       ${navHtml()}
       <div class="acard ${st.cur === -1 ? "cur" : ""}" id="mA-1"><div class="at">개회·보고·기타 발언</div>
         <label>받아쓰기</label><textarea class="tr" data-k="transcript" data-i="-1">${esc(st.opening)}</textarea></div>
       ${st.agenda.map(acardHtml).join("")}
       <div class="mcard"><div class="mrow"><input id="mAddT" placeholder="회의 중 추가할 안건 제목" style="flex:1;min-width:180px"><button class="b" data-a="addAg">＋ 안건 추가</button></div></div>
+      ${claudeHtml()}
       <div class="mrow" style="justify-content:space-between;margin:14px 0 40px">
         <button class="b danger" data-a="toHome">← 목록 (초안은 저장돼요)</button>
         <div style="display:flex;gap:6px"><button class="b" data-a="next">다음 안건 ▶</button><button class="b pri" data-a="finish">💾 회의 종료·저장</button></div>
@@ -403,7 +480,8 @@
         <span>${a.result ? `<span class="res-${a.result}">${a.result}</span>` : "논의만"}${a.decision ? " · " + esc(a.decision) : ""} → ${a.id ? applyText(a) : "회의록에만 기록"}</span></div>`).join("")}</div>
       ${au.some(a => !a.url) ? `<div class="note">아직 드라이브에 안 올라간 녹음 ${au.filter(a => !a.url).length}개는 저장할 때 다시 올려요.</div>` : ""}
       <div class="mrow" style="justify-content:space-between"><button class="b" data-a="back">← 회의 화면으로</button><button class="b pri" data-a="save">저장하기</button></div>
-      <div id="mMsg"></div></div>`;
+      <div id="mMsg"></div></div>
+      ${claudeHtml()}`;
   }
   async function doSave(btn) {
     btn.disabled = true; btn.textContent = "저장 중…";
@@ -502,6 +580,20 @@
     if (a === "stop") stopAll();
     if (a === "go") goAgenda(i);
     if (a === "next") goAgenda(st.cur + 1);
+    if (a === "aiCopy") {
+      const txt = claudePrompt(), box = $m("#mAiOut");
+      box.value = txt; box.style.display = "";
+      msg("아래 칸의 요청문을 복사해 Claude 채팅에 붙여넣으세요.");
+      try { await navigator.clipboard.writeText(txt); msg("정리 요청문을 복사했어요. Claude 채팅에 붙여넣으세요."); }
+      catch (er) { box.select(); msg("자동 복사가 안 돼서 아래 칸에 보여드렸어요. 길게 눌러 전체 선택 후 복사하세요."); }
+    }
+    if (a === "aiOpen") window.open("https://claude.ai/new", "_blank", "noopener");
+    if (a === "aiApply") applyAi();
+    if (a === "spk") { st.speaker = t.dataset.n || ""; saveDraft(); paintSpk(); }
+    if (a === "spkAdd") {
+      const v = ($m("#mSpkNew").value || "").trim(); if (!v) return;
+      speakers(); if (!st.speakers.includes(v)) st.speakers.push(v); st.speaker = v; saveDraft(); paintSpk();
+    }
     if (a === "addAg") {
       const v = $m("#mAddT").value.trim(); if (!v) return;
       st.agenda.push({ id: "", no: "", title: v, result: "", decision: "", transcript: "" }); saveDraft(true); goAgenda(st.agenda.length - 1);
