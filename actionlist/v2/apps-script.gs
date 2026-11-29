@@ -75,6 +75,7 @@ function doGet() {
     ok: true,
     items: rows_(sheet_(ITEMS, COLS)).map(fromRow_),
     opinions: rows_(sheet_(OPS, OCOLS)).map(fromORow_),
+    minutes: publicMinutes_(),
     at: new Date().toISOString()
   });
 }
@@ -113,10 +114,10 @@ function maxNo_(v) { return v.slice(1).reduce((m, r) => Math.max(m, Number(r[1])
 
 // ---- 회의록 (minutes 시트 + 구글 드라이브 「입대의 회의록·녹음」 폴더) ----
 const MINUTES = 'minutes';
-const MCOLS = ['id','date','meeting','place','attendees','writer','startedAt','endedAt','agenda','opening','audio','textUrl','folderUrl','createdAt','updatedAt'];
+const MCOLS = ['id','date','meeting','place','attendees','writer','startedAt','endedAt','agenda','opening','audio','textUrl','folderUrl','createdAt','updatedAt','members','present','applied','public'];
 
 // 처음 한 번 실행: minutes 시트와 드라이브 폴더를 만들고 드라이브 권한을 승인
-function setupMinutes() { sheet_(MINUTES, MCOLS); mfolder_(); }
+function setupMinutes() { msheet_(); mfolder_(); }
 
 function mfolder_(name) {
   const props = PropertiesService.getScriptProperties();
@@ -128,12 +129,32 @@ function mfolder_(name) {
   const it = root.getFoldersByName(name);
   return it.hasNext() ? it.next() : root.createFolder(name);
 }
+function msheet_() {
+  const s = sheet_(MINUTES, MCOLS);
+  const h = s.getRange(1, 1, 1, MCOLS.length).getValues()[0];
+  if (h.join('|') !== MCOLS.join('|')) {   // 열이 늘어난 경우 제목 줄 갱신
+    s.getRange(1, 1, 2000, MCOLS.length).setNumberFormat('@');
+    s.getRange(1, 1, 1, MCOLS.length).setValues([MCOLS]).setFontWeight('bold');
+  }
+  return s;
+}
 function cell_(v) { v = str_(v); return v.charAt(0) === "'" ? "'" + v : v; }
 function fromMRow_(r) {
   const o = {}; MCOLS.forEach((k, i) => o[k] = r[i]);
-  ['agenda', 'audio'].forEach(k => { try { o[k] = JSON.parse(o[k] || '[]'); } catch (e) { o[k] = []; } });
-  o.id = String(o.id);
+  ['agenda', 'audio', 'applied'].forEach(k => { try { o[k] = JSON.parse(o[k] || '[]'); } catch (e) { o[k] = []; } });
+  o.id = String(o.id); o.public = o.public === 'Y';
   return o;
+}
+// 입주민 공개용: 결정 사항만 (받아쓰기·녹음 제외)
+function publicMinutes_() {
+  try {
+    const s = SpreadsheetApp.getActive().getSheetByName(MINUTES); if (!s) return [];
+    return rows_(s).map(fromMRow_).filter(m => m.public).map(m => ({
+      id: m.id, date: m.date, meeting: m.meeting, place: m.place, attendees: m.attendees, writer: m.writer,
+      startedAt: m.startedAt, endedAt: m.endedAt, members: m.members, present: m.present, public: true,
+      agenda: (m.agenda || []).map(a => ({ no: a.no, title: a.title, result: a.result, decision: a.decision, votes: a.votes || {} }))
+    })).reverse();
+  } catch (e) { return []; }
 }
 function minutes_(b, now) {
   if (b.action === 'audio_save') {
@@ -144,7 +165,7 @@ function minutes_(b, now) {
     try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
     return json_({ ok: true, url: file.getUrl(), id: file.getId(), folderUrl: f.getUrl() });
   }
-  const sm = sheet_(MINUTES, MCOLS);
+  const sm = msheet_();
   if (b.action === 'minutes_list') return json_({ ok: true, minutes: rows_(sm).map(fromMRow_).reverse() });
   if (b.action === 'minutes_delete') {
     const f = findRow_(sm, b.id); if (f.i < 1) return json_({ ok: false, error: '회의록을 찾지 못했습니다' });
@@ -156,53 +177,68 @@ function minutes_(b, now) {
   const id = str_(m.id) || ('m' + Date.now());
   const date = str_(m.date).slice(0, 10), meeting = str_(m.meeting) === '임시' ? '임시' : '정기';
   const p = date.split('-'), label = (p.length === 3 ? (+p[1]) + '/' + (+p[2]) : date) + ' ' + meeting + '회의';
-  const agenda = (m.agenda || []).map(a => ({ id: str_(a.id), no: str_(a.no), title: str_(a.title), result: str_(a.result), decision: str_(a.decision), transcript: str_(a.transcript) }));
+  const num = v => { v = str_(v).replace(/[^0-9]/g, ''); return v ? String(+v) : ''; };
+  const agenda = (m.agenda || []).map(a => {
+    const v = a.votes || {};
+    return { id: str_(a.id), no: str_(a.no), title: str_(a.title), result: str_(a.result), decision: str_(a.decision), transcript: str_(a.transcript),
+      votes: { for: num(v.for), against: num(v.against), abstain: num(v.abstain) } };
+  });
   const audio = (m.audio || []).map(a => ({ seq: a.seq, name: str_(a.name), url: str_(a.url) }));
   const folder = mfolder_(str_(m.folder).slice(0, 80) || (date + ' ' + meeting + '회의'));
+  const f = findRow_(sm, id);
+  const prev = f.i > 0 ? fromMRow_(f.v[f.i]) : null;
 
-  // 받아쓰기 전체를 텍스트 파일로 보관 (시트 칸 글자 수 제한 대비)
+  // 받아쓰기 전체를 텍스트 파일로 보관 (시트 칸 글자 수 제한 대비). 수정 저장인데 받아쓰기가 이미 잘려 있으면 기존 파일 유지
+  const cut = agenda.some(a => a.transcript.indexOf('(이하 생략') >= 0) || str_(m.opening).indexOf('(이하 생략') >= 0;
+  let textUrl = prev ? str_(prev.textUrl) : '';
   let txt = '';
   if (str_(m.opening).trim()) txt += '■ 개회·기타\n' + str_(m.opening) + '\n';
   agenda.forEach((a, i) => { txt += '\n■ ' + (i + 1) + '. ' + a.title + (a.result ? ' [' + a.result + ']' : '') + '\n' + (a.decision ? '결정: ' + a.decision + '\n' : '') + a.transcript + '\n'; });
-  let textUrl = '';
-  if (txt.trim()) {
+  if (txt.trim() && !(cut && textUrl)) {
     const tn = label + ' 받아쓰기.txt', old = folder.getFilesByName(tn); while (old.hasNext()) old.next().setTrashed(true);
     const tf = folder.createFile(tn, '입주자대표회의 ' + label + ' (' + date + ')\n참석: ' + str_(m.attendees) + '\n\n' + txt, MimeType.PLAIN_TEXT);
     textUrl = tf.getUrl();
   }
   let aj = JSON.stringify(agenda), opening = str_(m.opening);
   if (aj.length + opening.length > 45000) {
-    const cap = Math.floor(30000 / Math.max(1, agenda.length));
-    agenda.forEach(a => { if (a.transcript.length > cap) a.transcript = a.transcript.slice(0, cap) + '\n…(이하 생략 — 받아쓰기 전체 파일 참고)'; });
+    const capN = Math.floor(30000 / Math.max(1, agenda.length));
+    agenda.forEach(a => { if (a.transcript.length > capN) a.transcript = a.transcript.slice(0, capN) + '\n…(이하 생략 — 받아쓰기 전체 파일 참고)'; });
     if (opening.length > 8000) opening = opening.slice(0, 8000) + '\n…(이하 생략)';
     aj = JSON.stringify(agenda);
   }
-  const f = findRow_(sm, id);
-  const row = { id: id, date: date, meeting: meeting, place: str_(m.place), attendees: str_(m.attendees), writer: str_(m.writer),
-    startedAt: str_(m.startedAt), endedAt: str_(m.endedAt), agenda: aj, opening: opening, audio: JSON.stringify(audio),
-    textUrl: textUrl, folderUrl: folder.getUrl(), createdAt: f.i > 0 ? str_(f.v[f.i][MCOLS.indexOf('createdAt')]) : now, updatedAt: now };
-  const vals = [MCOLS.map(k => cell_(row[k]))];
-  if (f.i > 0) sm.getRange(f.i + 1, 1, 1, MCOLS.length).setValues(vals); else sm.appendRow(vals[0]);
 
-  // 결정 사항을 액션리스트에 반영
+  // 결정 사항을 액션리스트에 반영 — 이미 같은 내용으로 반영한 안건은 건너뜀 (수정 저장 시 중복 방지)
+  const appliedMap = {}; (prev ? prev.applied : []).forEach(x => { appliedMap[x.id] = x.key; });
   const applied = [];
   if (b.apply) {
     const si = sheet_(ITEMS, COLS), v = si.getDataRange().getValues();
     agenda.forEach(a => {
       if (!a.id || (!a.result && !a.decision)) return;
+      const key = a.result + '|' + a.decision;
+      if (appliedMap[a.id] === key) return;
       const i = v.findIndex((r, n) => n > 0 && String(r[0]) === a.id); if (i < 1) return;
       const cur = fromRow_(v[i]);
-      const tag = '[' + label + ' ' + (a.result || '논의') + ']' + (a.decision ? ' ' + a.decision : '');
+      const vt = a.votes, vs = (vt.for || vt.against || vt.abstain) ? ' (찬성 ' + (vt.for || 0) + '·반대 ' + (vt.against || 0) + '·기권 ' + (vt.abstain || 0) + ')' : '';
+      const tag = '[' + label + ' ' + (a.result || '논의') + vs + ']' + (a.decision ? ' ' + a.decision : '');
       cur.note = tag + (cur.note ? '\n' + cur.note : '');
       if (a.result === '의결') { cur.status = '완료'; cur.agenda = false; }
       if (a.result === '부결') { cur.status = '보류'; cur.agenda = false; }
       cur.updatedAt = now;
       si.getRange(i + 1, 1, 1, COLS.length).setValues([toRow_(cur).map(cell_)]);
+      appliedMap[a.id] = key;
       applied.push({ no: cur.no, result: a.result || '논의' });
     });
   }
-  const saved = fromMRow_(MCOLS.map(k => row[k]));
-  return json_({ ok: true, minutes: saved, applied: applied });
+  const appliedArr = Object.keys(appliedMap).map(k => ({ id: k, key: appliedMap[k] }));
+
+  const row = { id: id, date: date, meeting: meeting, place: str_(m.place), attendees: str_(m.attendees), writer: str_(m.writer),
+    startedAt: str_(m.startedAt), endedAt: str_(m.endedAt), agenda: aj, opening: opening, audio: JSON.stringify(audio),
+    textUrl: textUrl, folderUrl: folder.getUrl(), createdAt: prev ? str_(prev.createdAt) : now, updatedAt: now,
+    members: num(m.members), present: num(m.present), applied: JSON.stringify(appliedArr), public: m.isPublic ? 'Y' : '' };
+  const vals = [MCOLS.map(k => cell_(row[k]))];
+  if (f.i > 0) sm.getRange(f.i + 1, 1, 1, MCOLS.length).setValues(vals); else sm.appendRow(vals[0]);
+
+  return json_({ ok: true, minutes: fromMRow_(MCOLS.map(k => row[k])), applied: applied });
 }
 
 function doPost(e) {
