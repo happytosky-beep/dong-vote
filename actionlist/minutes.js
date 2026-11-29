@@ -314,7 +314,8 @@
   /* ---------- 입주민 공개 회의록 ---------- */
   let pubData = null, docAdmin = false;
   async function fetchPublic() {
-    try { const r = await fetch(API, { cache: "no-store" }); const j = await r.json(); pubData = j.minutes || []; } catch (e) { pubData = []; }
+    if (Array.isArray(window.PUB_MINUTES)) pubData = window.PUB_MINUTES;
+    else { try { const r = await api({ action: "data", pin: getPin() }); pubData = r.minutes || []; } catch (e) { pubData = []; } }
     const el = $m("#mPub"); if (el) el.innerHTML = pubHtml();
   }
   function pubHtml() {
@@ -328,10 +329,10 @@
     root.innerHTML = `<div class="mcard"><h3>📢 공개된 회의록</h3>
         <div class="sub">입주자대표회의가 공개한 회의 결과(안건별 결정 사항)입니다.</div>
         <div id="mPub" class="mlist">${pubHtml()}</div></div>
-      <div class="mcard"><h3>🔑 입대의 위원</h3>
+      ${window.ROLE === "resident" ? "" : `<div class="mcard"><h3>🔑 입대의 위원</h3>
       <div class="sub">회의 녹음·받아쓰기·회의록 작성은 입대의 편집 비밀번호가 있어야 해요. 이 기기에만 기억됩니다.</div>
       <label>입대의 편집 비밀번호</label><input id="mPin" type="password" autocomplete="current-password">
-      <div class="mrow"><button class="b pri" data-a="pin">확인</button></div><div id="mMsg"></div></div>`;
+      <div class="mrow"><button class="b pri" data-a="pin">확인</button></div></div>`}<div id="mMsg"></div>`;
     if (!pubData) fetchPublic();
   }
   function paintHome() {
@@ -638,7 +639,7 @@ ${agenda}`;
     }
     if (a === "pickAll" || a === "pickNone") root.querySelectorAll(".picklist input").forEach(x => x.checked = a === "pickAll");
     if (a === "openPub") { docData = pubData[i]; docAdmin = false; show("doc"); }
-    if (a === "toGate") { docData = null; show(getPin() ? "home" : "gate"); }
+    if (a === "toGate") { docData = null; show(getPin() || window.ROLE === "board" ? "home" : "gate"); }
     if (a === "edit") {
       const dft = (st && !st.saved) ? st : loadDraft();
       if (dft && !dft.saved && dft.id !== docData.id) { msg("작성 중인 다른 회의록 초안이 있어요. 먼저 그 초안을 저장하거나 삭제해 주세요."); return; }
@@ -717,7 +718,7 @@ ${agenda}`;
     if (!on) return baseRender.apply(this, arguments);   // 다른 탭: 기존 화면 (회의 화면과 녹음은 그대로 유지)
     if (typeof updateChrome === "function") try { updateChrome(); } catch (e) {}
     if (screen && screen !== "gate" && root.innerHTML) return;   // 1분 자동 새로고침 때 회의 화면을 지우지 않음
-    if (!getPin()) return show("gate");
+    if (!getPin() && window.ROLE !== "board") return show("gate");
     show(st && !st.saved ? "live" : "home");
   };
 })();

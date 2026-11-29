@@ -12,11 +12,17 @@
   let me = null; try { me = JSON.parse(ls.get(ME) || "null"); } catch (e) {}
   let adminList = null, busy = false;
   const STATUS = { none: "인증 신청 전", pending: "⏳ 승인 대기 중", approved: "✅ 인증된 입주민", rejected: "↩ 반려됨", revoked: "⛔ 인증 취소됨" };
+  const gated = () => document.body.classList.contains("gate-on");
+  const admin = () => (typeof isAdmin === "function" ? isAdmin() : !!getPin());
 
   /* ---------- 스타일·영역 ---------- */
   const css = `
   body.res-on #out,body.res-on .bar,body.res-on .chips,body.res-on #kpis,body.res-on .fab,body.res-on main>.acts{display:none!important}
-  #res{display:none}body.res-on #res{display:block}
+  #res{display:none}body.res-on #res,body.gate-on #res{display:block}
+  body.gate-on main>*:not(#res),body.gate-on .fab,body.gate-on #xlsxBtn,body.gate-on #sync{display:none!important}
+  body.role-resident .tab[data-v=list],body.role-resident .tab[data-v=contact],body.role-resident .tab[data-v=owner],
+  body.role-resident #kpis,body.role-resident .bar,body.role-resident .chips,body.role-resident #xlsxBtn,body.role-resident main>.acts{display:none!important}
+  .rgate h2{margin:6px 0 4px;font-size:20px}
   .rcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
   .rcard h3{margin:0 0 6px;font-size:16px}
   .rcard label{display:block;font-size:12px;color:var(--sub);margin:8px 0 3px}
@@ -66,7 +72,9 @@
     if (!code) { paint(); msg("카카오 로그인을 취소했어요."); return true; }
     if (!saved || saved !== stt) { paint(); msg("로그인 확인 값이 맞지 않아요. 다시 로그인해 주세요."); return true; }
     paint("loading");
-    try { const r = await rapi({ action: "res_login", provider: "kakao", code, redirect: REDIRECT }); ls.set(TK, r.token); saveMe(r.me); paint(); msg(r.me.status === "approved" ? "로그인했어요." : "로그인했어요. 아래에서 입주민 인증을 신청해 주세요."); }
+    try { const r = await rapi({ action: "res_login", provider: "kakao", code, redirect: REDIRECT }); ls.set(TK, r.token); saveMe(r.me);
+      if (r.me.status === "approved") { location.replace(REDIRECT); return true; }
+      paint(); msg("로그인했어요. 아래에서 입주민 인증을 신청해 주세요."); }
     catch (e) { paint(); msg(e.message); }
     return true;
   }
@@ -97,21 +105,23 @@
     const t = token();
     let h = "";
     if (mode === "loading") h = `<div class="rcard"><h3>🏠 입주민 인증</h3><div class="sub">카카오 로그인 확인 중…</div></div>`;
-    else if (!t || !me) h = `<div class="rcard"><h3>🏠 입주민 인증</h3>
-        <div class="sub">이문아이파크자이 3단지 입주민 전용 기능을 쓰려면 카카오로 로그인한 뒤 동·호수와 관리비 고지서 사진으로 인증을 신청해 주세요. 입대의가 확인 후 승인합니다.</div>
+    else if (!t || !me) h = `<div class="rcard rgate"><h2>이문아이파크자이 3단지</h2><h3>🏠 입주민 로그인</h3>
+        <div class="sub">입주민 의견함과 회의 안건은 인증된 입주민만 볼 수 있어요. 카카오로 로그인한 뒤 동·호수와 관리비 고지서 사진으로 인증을 신청해 주세요. 입대의가 확인 후 승인합니다.</div>
         <div class="rrow"><button class="kakao" data-a="kakao">💬 카카오로 로그인</button></div>
         <div class="rconsent">카카오에서는 <b>닉네임과 회원 번호</b>만 받아요. 이름·전화번호·이메일은 받지 않아요.</div></div>`;
     else {
       const s = me.status || "none";
-      h = `<div class="rcard"><h3>🏠 ${esc(me.nickname || "입주민")}님 <span class="rbadge ${esc(s)}">${STATUS[s] || s}</span></h3>
+      h = `<div class="rcard"><h3>🏠 ${esc(me.nickname || "입주민")}님 <span class="rbadge ${esc(s)}">${STATUS[s] || s}</span>${me.role === "board" ? ` <span class="rbadge approved">🏛 동대표</span>` : ""}</h3>
         ${s === "approved" ? `<div class="sub">${esc(me.dong)}동 ${esc(me.ho)}호 · 입주민 전용 기능을 쓸 수 있어요.</div>` : ""}
         ${s === "pending" ? `<div class="sub">${esc(me.dong)}동 ${esc(me.ho)}호로 신청했어요. 입대의가 고지서 사진을 확인한 뒤 승인해요. 승인되면 이 화면에 표시돼요.</div>` : ""}
         ${s === "rejected" || s === "revoked" ? `<div class="sub">사유: ${esc(me.reason || "-")} · 내용을 확인하고 다시 신청해 주세요.</div>` : ""}
         <div class="rrow"><button class="b" data-a="refresh">상태 새로고침</button><button class="b" data-a="logout">로그아웃</button><button class="b danger" data-a="leave">인증 정보 삭제(탈퇴)</button></div></div>
         ${s !== "approved" && s !== "pending" ? applyHtml() : ""}`;
     }
-    root.innerHTML = h + `<div id="rMsg">${lastMsg ? `<div class="note">${esc(lastMsg)}</div>` : ""}</div>` + (getPin() ? adminHtml() : "");
-    if (getPin() && adminList === null) loadAdmin();
+    if (gated() && !(me && me.status === "approved")) h += `<details class="rcard"><summary class="sub">🔑 동대표 · 입대의: 편집 비밀번호로 들어가기</summary>
+        <label>편집 비밀번호</label><input id="rPin" type="password" autocomplete="current-password"><div class="rrow"><button class="b" data-a="pinIn">들어가기</button></div></details>`;
+    root.innerHTML = h + `<div id="rMsg">${lastMsg ? `<div class="note">${esc(lastMsg)}</div>` : ""}</div>` + (admin() && !gated() ? adminHtml() : "");
+    if (admin() && !gated() && adminList === null) loadAdmin();
   }
   function applyHtml() {
     return `<div class="rcard"><h3>📝 입주민 인증 신청</h3>
@@ -143,6 +153,8 @@
           <button class="b danger" data-a="reject" data-k="${esc(x.key)}">반려</button></div></div>`).join("")}
       ${done.length ? `<details style="margin-top:10px"><summary class="sub">처리된 입주민 ${done.length}명</summary>
         ${done.map(x => `<div class="rapp" style="font-size:13px">${esc(x.dong)}동 ${esc(x.ho)}호 · ${esc(x.nickname || "")} · ${STATUS[x.status] || x.status}${x.reason ? " (" + esc(x.reason) + ")" : ""}
+          ${x.role === "board" ? ` <span class="rbadge approved">🏛 동대표</span>` : ""}
+          ${x.status === "approved" && getPin() ? ` <button class="b" data-a="role" data-k="${esc(x.key)}" data-r="${x.role === "board" ? "" : "board"}" style="padding:3px 8px;font-size:12px">${x.role === "board" ? "동대표 권한 빼기" : "🏛 동대표 권한 주기"}</button>` : ""}
           ${x.status === "approved" ? ` <button class="b" data-a="revoke" data-k="${esc(x.key)}" style="padding:3px 8px;font-size:12px">인증 취소</button>` : ""}</div>`).join("")}</details>` : ""}
       <div class="rrow"><button class="b" data-a="adminReload">새로고침</button></div></div>`;
   }
@@ -166,11 +178,13 @@
     if (a === "zoom") { t.classList.toggle("big"); return; }
     busy = true;
     try {
-      if (a === "logout") { ls.del(TK); ls.del(ME); me = null; paint(); msg("로그아웃했어요."); }
-      if (a === "refresh") { const r = await rapi({ action: "res_me" }); saveMe(r.me); paint(); msg("최신 상태예요."); }
+      if (a === "logout") { ls.del(TK); ls.del(ME); me = null; if (typeof setPin === "function") setPin(""); location.replace(REDIRECT); return; }
+      if (a === "refresh") { const r = await rapi({ action: "res_me" }); saveMe(r.me); if (gated() && r.me.status === "approved") { location.replace(REDIRECT); return; } paint(); msg("최신 상태예요."); }
+      if (a === "pinIn") { const p = ($r("#rPin").value || "").trim(); if (!p) return; await api({ action: "check", pin: p }); setPin(p); location.replace(REDIRECT); return; }
+      if (a === "role") { await api({ action: "res_role", pin: getPin(), key: t.dataset.k, role: t.dataset.r }); adminList = null; paint(); msg(t.dataset.r ? "동대표 권한을 줬어요. 그분이 다시 로그인하면 전체 화면이 보여요." : "동대표 권한을 뺐어요."); }
       if (a === "leave") {
         if (t.dataset.arm !== "1") { t.dataset.arm = "1"; t.textContent = "한 번 더 누르면 인증 정보 삭제"; return; }
-        await rapi({ action: "res_leave" }); ls.del(TK); ls.del(ME); me = null; paint(); msg("인증 정보를 삭제했어요.");
+        await rapi({ action: "res_leave" }); ls.del(TK); ls.del(ME); me = null; location.replace(REDIRECT); return;
       }
       if (a === "apply") {
         const dong = ($r("#rDong").value || "").replace(/[^0-9]/g, ""), ho = ($r("#rHo").value || "").replace(/[^0-9]/g, "");
@@ -208,6 +222,14 @@
     paint();
   };
   document.querySelectorAll('.tab[data-v="resident"]').forEach(b => b.addEventListener("click", () => { root.innerHTML = ""; lastMsg = ""; }, true));
+
+  window.showGate = function () {
+    if (!gated()) return;
+    view = "resident"; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.v === "resident"));
+    root.innerHTML = ""; paint();
+    if (token() && me) rapi({ action: "res_me" }).then(r => { saveMe(r.me); if (r.me.status === "approved") location.replace(REDIRECT); else paint(); }).catch(() => paint());
+  };
+  if (gated()) window.showGate();
 
   handleReturn().then(done => {
     if (!done && token() && me && me.status === "pending") rapi({ action: "res_me" }).then(r => saveMe(r.me)).catch(() => {});
