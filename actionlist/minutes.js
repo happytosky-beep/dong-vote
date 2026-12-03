@@ -598,6 +598,31 @@ ${agenda}`;
     return `<option value="">🔗 액션리스트 항목과 연결 안 함</option>` + items.slice().sort((a, b) => (!window.isNextAg || !window.isNextAg(a)) - (!window.isNextAg || !window.isNextAg(b)) || (a.no || 0) - (b.no || 0))
       .map(i => { const id = String(i._id || i.id); return `<option value="${esc(id)}" ${id === sel ? "selected" : ""}>🔗 #${esc(i.no)} ${window.isNextAg && window.isNextAg(i) ? "📌 " : ""}${esc(i.title)}${i.status === "완료" ? " (완료)" : ""}</option>`; }).join("");
   }
+  function linkBar() {
+    const n = st.agenda.length, k = st.agenda.filter(a => a.id).length, miss = n - k;
+    return `<div class="mcard" style="margin:10px 0;border-color:${miss ? "#c0392b" : "var(--line)"}">
+      <b>🔗 액션리스트 연결 ${n}건 중 ${k}건</b>${miss ? ` <span style="color:#c0392b">· 연결 안 됨 ${miss}건</span>` : " ✅"}
+      <div class="mrow" style="margin-top:6px"><button class="b" data-a="linkAuto">🔗 자동 짝짓기</button>${miss ? `<button class="b" data-a="linkAddAll">➕ 안 된 ${miss}건 모두 새 항목으로 추가</button>` : ""}</div></div>`;
+  }
+  function guessCat(t) {
+    t = String(t || "");
+    const R = [[/주차|출입|차량|전기차/, 3], [/CCTV|도어|보안|금고/, 4], [/청소|경비|용역/, 1], [/커뮤니티|헬스|독서실/, 2], [/조경|외부|놀이터/, 5], [/하자|누수/, 6], [/현산|조합|민원|구청/, 7]];
+    for (const [re, k] of R) if (re.test(t)) return (typeof CATS !== "undefined" ? CATS : [])[k] || "";
+    return (typeof CATS !== "undefined" ? CATS : [])[0] || "";
+  }
+  async function addAsItem(i) {
+    const a = st.agenda[i]; if (!a || a.id) return;
+    const r = await api({ action: "add", pin: getPin(), item: { cat: guessCat(a.title + " " + a.decision), title: a.title.replace(/의\s*건$/, "").trim(), status: "진행중", priority: "보통",
+      resolve: a.decision || "", note: "", agenda: a.result === "보류", meeting: st.meeting, owner: "", proposer: "", contacts: [], quick: "", letter: false, due: "" } });
+    const it = r.item || {}; it._id = String(it.id); it.contacts = []; items.push(it);
+    a.id = String(it.id); a.no = it.no; saveDraft(true);
+  }
+  async function runAdd(list, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = "추가 중…"; }
+    let ok = 0; try { for (const i of list) { await addAsItem(i); ok++; } msg(`액션리스트에 ${ok}건을 새로 추가하고 연결했어요. 「저장하기」를 누르면 결과가 반영돼요.`); }
+    catch (e) { msg(`${ok}건 추가 후 실패했어요: ${e.message}`); }
+    const y = window.scrollY; paintFinish(); window.scrollTo(0, y); if (ok) msg(`액션리스트에 ${ok}건을 새로 추가하고 연결했어요. 「저장하기」를 누르면 결과가 반영돼요.`);
+  }
   function paintFinish() {
     const au = st.audio || [];
     root.innerHTML = `<div class="mcard"><h3>💾 회의 종료·저장</h3>
@@ -605,9 +630,11 @@ ${agenda}`;
       <label style="font-size:14px;color:var(--ink)"><input type="checkbox" id="mApply" checked style="width:auto"> 결정 사항을 액션리스트에 반영 (메모 맨 앞에 [${esc(md(st.date))} ${esc(st.meeting)}회의 결과] 기록${st.editing ? " · 이미 반영한 안건은 바뀐 경우에만 다시 반영" : ""})</label>
       <label style="font-size:14px;color:var(--ink)"><input type="checkbox" id="mPublic" ${st.isPublic ? "checked" : ""} style="width:auto"> 📢 입주민에게 공개 (안건·결과·표결·결정 내용만. 받아쓰기·녹음은 공개 안 됨)</label>
       ${st.members ? `<div class="sub" style="margin-top:4px">재적 ${esc(st.members)}명 · 출석 ${esc(st.present || "?")}명</div>` : ""}
+      ${linkBar()}
       <div style="margin-top:8px">${st.agenda.map((a, i) => `<div class="agline"><b>${i + 1}. ${esc(a.title)}</b>
         <span>${a.result ? `<span class="res-${a.result}">${a.result}</span>` : "논의만"}${voteStr(a.votes) ? " (" + voteStr(a.votes) + ")" : ""}${a.decision ? " · " + esc(a.decision) : ""} → ${a.id ? applyText(a) : "<b style='color:#c0392b'>연결된 항목 없음 · 회의록에만 기록</b>"}</span>
-        <select data-k="linkSel" data-i="${i}" style="width:100%;margin-top:4px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">${linkOpts(a.id)}</select></div>`).join("")}</div>
+        <select data-k="linkSel" data-i="${i}" style="width:100%;margin-top:4px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">${linkOpts(a.id)}</select>
+        ${a.id ? "" : `<button class="b" data-a="linkAdd" data-i="${i}" style="margin-top:4px;padding:4px 10px;font-size:12px">➕ 액션리스트에 새 항목으로 추가하고 연결</button>`}</div>`).join("")}</div>
       ${au.some(a => !a.url) ? `<div class="note">아직 드라이브에 안 올라간 녹음 ${au.filter(a => !a.url).length}개는 저장할 때 다시 올려요.</div>` : ""}
       <div class="mrow" style="justify-content:space-between"><button class="b" data-a="back">← 회의 화면으로</button><button class="b pri" data-a="save">저장하기</button></div>
       <div id="mMsg"></div></div>
@@ -752,6 +779,10 @@ ${agenda}`;
       const v = $m("#mAddT").value.trim(); if (!v) return;
       st.agenda.push({ id: "", no: "", title: v, result: "", decision: "", transcript: "", votes: {} }); saveDraft(true); goAgenda(st.agenda.length - 1);
     }
+    if (a === "linkAuto") { const b0 = st.agenda.filter(x => x.id).length; autoLink(st.agenda, st.meeting, true); saveDraft(true); const y = window.scrollY; paintFinish(); window.scrollTo(0, y);
+      const d = st.agenda.filter(x => x.id).length - b0; msg(d ? `${d}건을 더 짝지었어요. 맞는지 확인해 주세요.` : "더 짝지을 항목을 못 찾았어요. 🔗 칸에서 직접 고르거나 ➕ 새 항목으로 추가하세요."); }
+    if (a === "linkAdd") runAdd([i], t);
+    if (a === "linkAddAll") { const L = st.agenda.map((x, k) => x.id ? -1 : k).filter(k => k >= 0); if (L.length && confirm(`연결 안 된 ${L.length}건을 액션리스트에 새 항목으로 추가할까요?`)) runAdd(L, t); }
     if (a === "impLoad") { const v = ($m("#mImpTxt").value || "").trim(); if (v) { impText = v; impStart(v); } }
     if (a === "impMake") {
       const dft = loadDraft(); if (dft && !dft.saved) { msg("작성 중인 다른 회의록 초안이 있어요. 회의록 첫 화면에서 먼저 저장하거나 삭제해 주세요."); return; }
