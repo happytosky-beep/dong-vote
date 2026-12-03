@@ -278,7 +278,7 @@ function heldBox(hl){if(!hl.length||!isAdmin())return "";return `<div class="agb
 function agOrd(i){const m=String(i.title||"").match(/^\[안건\s*(\d+)\]/);return +i.agendaOrder||(m?+m[1]:99);}
 function mt(i){return i.meeting==="임시"?"임시":"정기";}
 const MEET={"임시":{icon:"⚡",name:"임시회의",sub:"정기회의를 기다릴 수 없는 긴급 안건입니다. 회의 날짜는 기한(⏰)에 적어주세요."},"정기":{icon:"📌",name:"정기회의",sub:"입대의 의결·결정이 필요한 항목입니다. 회의 후 처리된 항목은 체크를 해제하거나 상태를 바꿔주세요."}};
-function agBox(ag,k){if(!ag.length)return "";const M=MEET[k];return `<div class="agbox${k==="임시"?" urgent":""}"><h3>${M.icon} 다음 ${M.name} 안건 (${ag.length}건)</h3><div class="sub">${M.sub}</div>${ag.map((i,n)=>`<div class="agline"><b>${n+1}. ${esc(i.title)} <small style="color:var(--sub)">#${esc(i.no)}</small></b><span>${i.due?`⏰ ${esc(i.due)} · `:""}결정할 것: ${esc(i.resolve||"-")}</span></div>`).join("")}</div>`;}
+function agBox(ag,k){if(!ag.length)return "";const M=MEET[k];return `<div class="agbox${k==="임시"?" urgent":""}"><h3>${M.icon} 다음 ${M.name} 안건 (${ag.length}건)</h3><div class="sub">${M.sub}</div>${ag.map((i,n)=>`<div class="agline"><b>${n+1}. ${esc(i.title)} <small style="color:var(--sub)">#${esc(i.no)}</small></b><span>${i.due?`⏰ ${esc(i.due)} · `:""}결정할 것: ${esc(i.resolve||"-")}</span>${isAdmin()?`<button class="b agDone" data-id="${esc(i._id)}" style="margin-top:4px;padding:3px 10px;font-size:12px">✔ 회의에서 다룸 · 빼기</button>`:""}</div>`).join("")}</div>`;}
 function agText(ag,k){if(!ag.length)return "";const M=MEET[k];let t=`\n${M.icon} [${M.name} 안건]\n`;ag.forEach((i,n)=>{t+=`\n${n+1}. ${i.title}${i.due?` (⏰ ${i.due})`:""}\n - 결정할 것: ${(i.resolve||"-").replace(/\n/g," ")}\n - 담당: ${i.owner||"미정"} / 제안: ${i.proposer||"-"}\n`;});return t;}
 function render(){
   kpis();updateChrome();
@@ -305,6 +305,7 @@ function render(){
     groups=Object.entries(m).sort((a,b)=>b[1].length-a[1].length);
   }
   out.innerHTML=head+groups.map(([k,v])=>`<div class="group-h">${view==="contact"?"📞 ":view==="owner"?"👤 ":""}${esc(k)} <small>${v.filter(i=>i.status!=="완료").length}건 진행 필요</small></div>${v.map(card).join("")}`).join("");
+  out.querySelectorAll(".agDone").forEach(b=>b.onclick=()=>{const it=items.find(i=>i._id===b.dataset.id);if(it&&confirm(`「${it.title}」을(를) 다음 안건에서 뺄까요?`))saveField(it._id,{agenda:false});});
   const hc=$("#heldClear");if(hc)hc.onclick=async()=>{const hl=items.filter(isHeldAg);if(!hl.length||!confirm(`지난 회의에서 다룬 ${hl.length}건의 '다음 안건 추천' 체크를 해제할까요?`))return;for(const i of hl)await saveField(i._id,{agenda:false});flash(`${hl.length}건 정리했어요.`);};
   out.querySelectorAll(".item").forEach(el=>{
     const id=el.dataset.id;
