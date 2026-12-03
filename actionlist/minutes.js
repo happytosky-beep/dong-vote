@@ -296,14 +296,14 @@
   /* ---------- 화면 ---------- */
   function msg(t) { const el = $m("#mMsg"); if (el) el.innerHTML = t ? `<div class="note">${esc(t)}</div>` : ""; }
   function agendaFor(meeting) {
-    return items.filter(i => i.agenda && i.status !== "완료" && mt(i) === meeting)
+    return items.filter(i => (window.isNextAg ? window.isNextAg(i) : (i.agenda && i.status !== "완료")) && mt(i) === meeting)
       .sort((a, b) => agOrd(a) - agOrd(b) || (a.no || 0) - (b.no || 0))
       .map(i => ({ id: i._id || i.id, no: i.no, title: i.title, result: "", decision: "", transcript: "", votes: {} }));
   }
   // 회의 시작 때 기본으로 고를 안건: 번호 붙은 [안건 N]과 순서 지정 안건 (없으면 전부). 임시회의는 전부
   const isNumbered = i => /^\[안건\s*\d+\]/.test(String(i.title || "")) || +i.agendaOrder > 0;
   function pickHtml(meeting) {
-    const all = items.filter(i => i.agenda && i.status !== "완료" && mt(i) === meeting).sort((a, b) => agOrd(a) - agOrd(b) || (a.no || 0) - (b.no || 0));
+    const all = items.filter(i => (window.isNextAg ? window.isNextAg(i) : (i.agenda && i.status !== "완료")) && mt(i) === meeting).sort((a, b) => agOrd(a) - agOrd(b) || (a.no || 0) - (b.no || 0));
     if (!all.length) return `<div class="sub">이 회의 구분으로 올라온 안건이 없어요. 회의 중에 안건을 추가할 수 있어요.</div>`;
     const anyNum = all.some(isNumbered);
     return `<div class="sub" style="margin:6px 0">이번 회의에서 다룰 안건을 고르세요 (${all.length}건 중) <button class="b" data-a="pickAll" style="padding:3px 8px;font-size:12px">전체</button> <button class="b" data-a="pickNone" style="padding:3px 8px;font-size:12px">해제</button></div>
@@ -530,7 +530,7 @@ ${agenda}`;
     const el = $m(`#mA${st.cur}`); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
-  const applyText = a => a.result === "의결" ? "완료 처리 · 다음 안건에서 빠짐" : a.result === "부결" ? "상태 보류 · 다음 안건에서 빠짐" : a.result === "보류" ? "다음 안건에 남김" : (a.decision ? "메모만 추가" : "변경 없음");
+  const applyText = a => a.result === "의결" ? "완료 처리 · 다음 안건에서 빠짐" : a.result === "부결" ? "상태 보류 · 다음 안건에서 빠짐" : a.result === "보류" ? "다음 안건에 남김" : "다음 안건에서 빠짐";
   function paintFinish() {
     const au = st.audio || [];
     root.innerHTML = `<div class="mcard"><h3>💾 회의 종료·저장</h3>

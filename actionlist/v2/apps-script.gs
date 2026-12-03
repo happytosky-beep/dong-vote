@@ -74,16 +74,39 @@ function setup() {
 function doGet() { return json_({ ok: true, auth: 'required', at: new Date().toISOString() }); }
 
 // 로그인한 사람의 권한에 맞는 데이터: 동대표(편집 비밀번호 또는 동대표 권한) = 전체, 입주민 = 다음 안건·의견·공개 회의록
+// 저장된 회의록(공개 여부 무관)에서 안건별로 가장 최근에 다룬 회의 — { 항목id: {date, meeting, result, at} }
+function held_() {
+  const h = {};
+  try {
+    const s = SpreadsheetApp.getActive().getSheetByName(MINUTES); if (!s) return h;
+    rows_(s).map(fromMRow_).forEach(m => {
+      const at = str_(m.updatedAt) || str_(m.endedAt) || str_(m.date);
+      (m.agenda || []).forEach(a => {
+        const id = str_(a.id); if (!id) return;
+        if (!h[id] || str_(h[id].date) < str_(m.date)) h[id] = { date: str_(m.date).slice(0, 10), meeting: str_(m.meeting), result: str_(a.result), at: at };
+      });
+    });
+  } catch (e) {}
+  return h;
+}
+// 다음 안건인지: 추천 체크 + 미완료 + (회의에서 '보류' 외 결과로 다룬 뒤 다시 올리지 않았으면 제외)
+function isNextAg_(i, h) {
+  if (!i.agenda || i.status === '완료') return false;
+  const x = h[str_(i.id)];
+  if (!x || x.result === '보류') return true;
+  return str_(i.updatedAt) > str_(x.at);   // 회의 뒤에 항목을 고쳐 다시 올린 경우만 다음 안건
+}
 function data_(b) {
   const pin = PropertiesService.getScriptProperties().getProperty('PIN');
   const full = role => json_({ ok: true, role: role, items: rows_(sheet_(ITEMS, COLS)).map(fromRow_),
-    opinions: rows_(sheet_(OPS, OCOLS)).map(fromORow_), minutes: publicMinutes_(), at: new Date().toISOString() });
+    opinions: rows_(sheet_(OPS, OCOLS)).map(fromORow_), minutes: publicMinutes_(), held: held_(), at: new Date().toISOString() });
   if (pin && str_(b.pin) === pin) return full('board');
   const k = readTok_(b.token); const r = k ? resRow_(k) : null;
   if (!r) return json_({ ok: false, error: '로그인이 필요해요', relogin: true });
   if (r.status !== 'approved') return json_({ ok: false, error: '입주민 인증 승인 후 이용할 수 있어요', status: r.status || 'none' });
   if (r.role === 'board' || r.role === 'office') return full('board');   // 관리사무소도 동대표와 같은 권한
-  const items = rows_(sheet_(ITEMS, COLS)).map(fromRow_).filter(i => i.agenda && i.status !== '완료')
+  const hd = held_();
+  const items = rows_(sheet_(ITEMS, COLS)).map(fromRow_).filter(i => isNextAg_(i, hd))
     .map(i => ({ id: i.id, _id: i._id, no: i.no, cat: i.cat, title: i.title, resolve: i.resolve, status: i.status, priority: i.priority,
       due: i.due, agenda: true, meeting: i.meeting, agendaOrder: i.agendaOrder }));
   return json_({ ok: true, role: 'resident', items: items, opinions: rows_(sheet_(OPS, OCOLS)).map(fromORow_), minutes: publicMinutes_(), at: new Date().toISOString() });
@@ -222,7 +245,7 @@ function minutes_(b, now) {
   if (b.apply) {
     const si = sheet_(ITEMS, COLS), v = si.getDataRange().getValues();
     agenda.forEach(a => {
-      if (!a.id || (!a.result && !a.decision)) return;
+      if (!a.id) return;
       const key = a.result + '|' + a.decision;
       if (appliedMap[a.id] === key) return;
       const i = v.findIndex((r, n) => n > 0 && String(r[0]) === a.id); if (i < 1) return;
@@ -232,6 +255,7 @@ function minutes_(b, now) {
       cur.note = tag + (cur.note ? '\n' + cur.note : '');
       if (a.result === '의결') { cur.status = '완료'; cur.agenda = false; }
       if (a.result === '부결') { cur.status = '보류'; cur.agenda = false; }
+      if (a.result !== '보류') cur.agenda = false;   // 회의에서 다룬 안건은 다음 안건에서 뺌 (보류만 남김)
       cur.updatedAt = now;
       si.getRange(i + 1, 1, 1, COLS.length).setValues([toRow_(cur).map(cell_)]);
       appliedMap[a.id] = key;

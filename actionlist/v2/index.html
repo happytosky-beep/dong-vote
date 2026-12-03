@@ -230,7 +230,7 @@ function filtered(){
     if(stF&&it.status!==stF)return false;
     if(pf&&it.priority!==pf)return false;
     if(lf&&!it.letter)return false;
-    if(mf&&!(it.agenda&&it.status!=="완료"&&mt(it)===mf))return false;
+    if(mf&&!(isNextAg(it)&&mt(it)===mf))return false;
     if(q){const hay=[it.title,it.cat,arr(it.contacts).join(" "),it.owner,it.proposer,it.quick,it.resolve,it.note,"#"+it.no].join(" ").toLowerCase();if(!hay.includes(q))return false;}
     return true;
   }).sort((a,b)=>(a.status==="완료")-(b.status==="완료")||(PR[a.priority]??1)-(PR[b.priority]??1)||(a.no||0)-(b.no||0));
@@ -252,7 +252,7 @@ function card(it){
   <div class="ihead"><div class="ititle"><span class="no">#${esc(it.no)}</span><span>${esc(it.title)}</span></div>
   <div class="meta"><span class="tag st st-${esc(it.status)}">${esc(it.status)}</span><span class="tag">${esc(it.priority)}</span>
   ${it.owner?`<span class="tag">👤 ${esc(it.owner)}</span>`:""}${cs.length?`<span class="tag">📞 ${esc(cs.join(", "))}</span>`:""}
-  ${it.agenda&&it.status!=="완료"?`<span class="tag agtag">${mt(it)==="임시"?"⚡ 임시회의 안건":"📌 정기회의 안건"}</span>`:""}${it.letter?`<span class="tag letter">공문</span>`:""}${it.due?`<span class="tag">⏰ ${esc(it.due)}</span>`:""}</div></div>
+  ${isNextAg(it)?`<span class="tag agtag">${mt(it)==="임시"?"⚡ 임시회의 안건":"📌 정기회의 안건"}</span>`:""}${it.letter?`<span class="tag letter">공문</span>`:""}${it.due?`<span class="tag">⏰ ${esc(it.due)}</span>`:""}</div></div>
   <div class="ibody">
    <div class="row"><h4>분류 · 제안</h4><p>${esc(it.cat)}${it.proposer?" · 제안: "+esc(it.proposer):""}</p></div>
    ${it.quick?`<div class="row quick"><h4>✅ 바로 할 수 있는 것</h4><p>${esc(it.quick)}</p></div>`:""}
@@ -262,6 +262,19 @@ function card(it){
   </div></div>`;
 }
 
+// 회의에서 다룬 안건 정보 (회의록 기준). 보류가 아니고 회의 뒤에 다시 올리지 않았으면 '다룬 안건'
+function heldOf(i){
+  const H=window.HELD;
+  if(H){const x=H[i._id||i.id]||H[i.id];if(!x||x.result==="보류")return null;return String(i.updatedAt||"")>String(x.at||"")?null:x;}
+  // 서버가 아직 held를 안 줄 때: 공개 회의록에서 제목으로 찾기
+  let best=null;(window.PUB_MINUTES||[]).forEach(m=>(m.agenda||[]).forEach(a=>{if(String(a.title).trim()===String(i.title).trim()&&(!best||String(best.date)<String(m.date)))best={date:m.date,meeting:m.meeting,result:a.result||"",at:m.endedAt||m.date};}));
+  if(!best||best.result==="보류")return null;return String(i.updatedAt||"")>String(best.at||"")?null:best;
+}
+function isNextAg(i){return !!i.agenda&&i.status!=="완료"&&!heldOf(i);}
+function isHeldAg(i){return !!i.agenda&&i.status!=="완료"&&!!heldOf(i);}
+window.isNextAg=isNextAg;
+function heldLabel(x){const p=String(x.date||"").split("-");return (p.length===3?(+p[1])+"/"+(+p[2]):x.date)+" "+(x.meeting||"정기")+"회의 "+(x.result||"논의");}
+function heldBox(hl){if(!hl.length||!isAdmin())return "";return `<div class="agbox" style="opacity:.85;border-style:dashed"><h3>✅ 지난 회의에서 다룬 안건 (${hl.length}건)</h3><div class="sub">회의록에 기록된 안건이라 다음 안건에서 뺐어요. 다시 올리려면 항목을 편집해 저장하세요.</div>${hl.map(i=>`<div class="agline"><b>${esc(i.title)} <small style="color:var(--sub)">#${esc(i.no)}</small></b><span>${esc(heldLabel(heldOf(i)))}</span></div>`).join("")}<div style="margin-top:8px"><button class="b" id="heldClear">추천 체크 모두 해제 (정리)</button></div></div>`;}
 function agOrd(i){const m=String(i.title||"").match(/^\[안건\s*(\d+)\]/);return +i.agendaOrder||(m?+m[1]:99);}
 function mt(i){return i.meeting==="임시"?"임시":"정기";}
 const MEET={"임시":{icon:"⚡",name:"임시회의",sub:"정기회의를 기다릴 수 없는 긴급 안건입니다. 회의 날짜는 기한(⏰)에 적어주세요."},"정기":{icon:"📌",name:"정기회의",sub:"입대의 의결·결정이 필요한 항목입니다. 회의 후 처리된 항목은 체크를 해제하거나 상태를 바꿔주세요."}};
@@ -273,13 +286,14 @@ function render(){
   const list=filtered(),out=$("#out");
   if(!items.length){out.innerHTML=`<div class="empty">아직 항목이 없습니다.</div>`;return;}
   if(!list.length){out.innerHTML=`<div class="empty">조건에 맞는 항목이 없습니다.</div>`;return;}
-  const agN=items.filter(i=>i.agenda&&i.status!=="완료").length;
+  const agN=items.filter(isNextAg).length;
   $("#agTab").textContent=`📌 다음 안건 ${agN}`;
   let groups=[],head="";
   if(view==="agenda"){
-    const ag=list.filter(i=>i.agenda&&i.status!=="완료").sort((a,b)=>agOrd(a)-agOrd(b)||(a.no||0)-(b.no||0));
-    if(!ag.length&&!opCand().length){out.innerHTML=`<div class="empty">추천된 안건이 없습니다. 항목 편집에서 '다음 회의 안건으로 추천'을 체크하고 정기·임시를 고르세요.</div>`;return;}
-    head=(ag.length?agBox(ag.filter(i=>mt(i)==="임시"),"임시")+agBox(ag.filter(i=>mt(i)==="정기"),"정기"):"")+opCandBox();
+    const ag=list.filter(isNextAg).sort((a,b)=>agOrd(a)-agOrd(b)||(a.no||0)-(b.no||0));
+    const hl=list.filter(isHeldAg);
+    if(!ag.length&&!opCand().length&&!(hl.length&&isAdmin())){out.innerHTML=`<div class="empty">추천된 안건이 없습니다. 항목 편집에서 '다음 회의 안건으로 추천'을 체크하고 정기·임시를 고르세요.</div>`;return;}
+    head=(ag.length?agBox(ag.filter(i=>mt(i)==="임시"),"임시")+agBox(ag.filter(i=>mt(i)==="정기"),"정기"):`<div class="empty">다음 회의에 올릴 안건이 아직 없어요.</div>`)+opCandBox()+heldBox(hl);
     const m={};ag.forEach(i=>(m[i.cat||"기타"]??=[]).push(i));
     groups=[...CATS,...Object.keys(m).filter(k=>!CATS.includes(k))].filter(k=>m[k]).map(k=>[k,m[k]]);
   }else if(view==="list"){
@@ -291,6 +305,7 @@ function render(){
     groups=Object.entries(m).sort((a,b)=>b[1].length-a[1].length);
   }
   out.innerHTML=head+groups.map(([k,v])=>`<div class="group-h">${view==="contact"?"📞 ":view==="owner"?"👤 ":""}${esc(k)} <small>${v.filter(i=>i.status!=="완료").length}건 진행 필요</small></div>${v.map(card).join("")}`).join("");
+  const hc=$("#heldClear");if(hc)hc.onclick=async()=>{const hl=items.filter(isHeldAg);if(!hl.length||!confirm(`지난 회의에서 다룬 ${hl.length}건의 '다음 안건 추천' 체크를 해제할까요?`))return;for(const i of hl)await saveField(i._id,{agenda:false});flash(`${hl.length}건 정리했어요.`);};
   out.querySelectorAll(".item").forEach(el=>{
     const id=el.dataset.id;
     el.querySelector(".ihead").onclick=()=>el.classList.toggle("open");
@@ -361,7 +376,7 @@ $("#copyBtn").onclick=async()=>{
   const list=filtered();const m={};list.forEach(i=>(m[i.cat||"기타"]??=[]).push(i));
   const d=new Date();
   if(view==="agenda"){
-    const ag=list.filter(i=>i.agenda&&i.status!=="완료").sort((a,b)=>agOrd(a)-agOrd(b)||(a.no||0)-(b.no||0));
+    const ag=list.filter(isNextAg).sort((a,b)=>agOrd(a)-agOrd(b)||(a.no||0)-(b.no||0));
     let t=`[다음 회의 안건] ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} 기준\n`;
     t+=agText(ag.filter(i=>mt(i)==="임시"),"임시")+agText(ag.filter(i=>mt(i)==="정기"),"정기");
     $("#copyArea").value=t;
@@ -512,7 +527,7 @@ async function load(){
   try{
     const j=await api({action:"data",pin:getPin(),token:resToken()});
     setRole(j.role);
-    items=j.items||[];opinions=j.opinions||[];window.PUB_MINUTES=j.minutes||[];
+    items=j.items||[];opinions=j.opinions||[];window.PUB_MINUTES=j.minutes||[];window.HELD=j.held||null;
     const d=new Date();$("#sync").textContent=`· ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")} 불러옴`;render();
   }catch(e){
     if(/로그인|인증|승인|비밀번호/.test(e.message)){if(/비밀번호/.test(e.message))setPin("");setRole("");if(window.showGate)window.showGate();}
@@ -522,7 +537,7 @@ async function load(){
 load();
 setInterval(()=>{if(!document.hidden&&window.ROLE&&!$("#edit").classList.contains("on"))load();},60000);
 </script>
-<script src="../minutes.js?v=4"></script>
+<script src="../minutes.js?v=5"></script>
 <script src="resident.js?v=7"></script>
 <script src="pwa.js?v=1"></script>
 <script src="tour.js?v=1"></script>
