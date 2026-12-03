@@ -546,17 +546,28 @@ ${agenda}`;
   const STOPW = new Set(["의", "건", "심의", "선정", "결정", "변경", "추인", "및", "관련", "안건"]);
   const toks = t => String(t || "").replace(/^\[안건\s*\d+\]/, "").split(/[\s·,()\[\]/]+/).map(w => w.replace(/(의|을|를|에|과|와)$/, "")).filter(w => w.length >= 2 && !STOPW.has(w));
   const tokHit = (a, b) => { const B = String(b || ""); return toks(a).filter(w => B.includes(w) || B.includes(w.slice(0, 2))).length; };
-  function impMatch() {
-    const used = new Set();
-    const pool = items.filter(i => i.status !== "완료");
-    imp.agenda.forEach(a => {
-      let best = null, bs = 0;
+  // 안건 번호(제N호 ↔ [안건 N]/안건 순서 N) + 제목 유사도로 액션리스트 항목 짝짓기. 이미 연결된 것은 그대로 둠
+  const agNum = i => { const m = String(i.title || "").match(/^\[안건\s*(\d+)\]/); return +i.agendaOrder || (m ? +m[1] : 0); };
+  function autoLink(list, meeting, onlyEmpty) {
+    const used = new Set(list.filter(a => a.id).map(a => String(a.id)));
+    const pool = items.filter(i => i.status !== "완료" || list.some(a => String(a.id) === String(i._id || i.id)));
+    list.forEach((a, k) => {
+      if (onlyEmpty && a.id) return;
+      const m = String(a.title || "").match(/^\s*(?:제\s*)?(\d+)\s*호/);
+      const n = +a.n || (m ? +m[1] : 0);
+      let best = "", bs = 0;
       pool.forEach(i => { const id = String(i._id || i.id); if (used.has(id)) return;
-        const sc = simT(a.title, i.title) + 0.15 * Math.min(3, tokHit(a.title, i.title)) + simT(a.title + a.decision, (i.title || "") + (i.resolve || "")) * 0.3 + (window.isNextAg && window.isNextAg(i) ? 0.1 : 0);
+        const num = agNum(i), sameMt = mt(i) === meeting;
+        const sc = simT(a.title, i.title) + 0.15 * Math.min(3, tokHit(a.title, i.title))
+          + simT(a.title + (a.decision || ""), (i.title || "") + (i.resolve || "")) * 0.3
+          + (num && sameMt ? (n ? (num === n ? 1.5 : -0.3) : (num === k + 1 ? 0.3 : 0)) : 0)
+          + (i.agenda ? 0.1 : 0);
         if (sc > bs) { bs = sc; best = id; } });
-      a.id = bs >= 0.4 ? best : ""; a.score = bs; if (a.id) used.add(a.id);
+      if (bs >= 0.4) { a.id = best; const it = items.find(i => String(i._id || i.id) === best); a.no = it ? it.no : ""; used.add(best); }
+      else if (!onlyEmpty) { a.id = ""; a.no = ""; }
     });
   }
+  function impMatch() { imp.agenda.forEach(a => a.id = ""); autoLink(imp.agenda, imp.meeting, false); }
   function paintImp() {
     const opts = sel => `<option value="">— 목록에 없음 (회의록에만 기록) —</option>` + items.filter(i => i.status !== "완료" || String(i._id || i.id) === sel)
       .sort((a, b) => (a.no || 0) - (b.no || 0)).map(i => { const id = String(i._id || i.id);
@@ -573,7 +584,7 @@ ${agenda}`;
     let d; try { d = JSON.parse(txt); } catch (e) { msg("형식이 올바르지 않아요 (JSON)."); return; }
     if (!d || !Array.isArray(d.agenda) || !d.agenda.length) { msg("안건 목록(agenda)이 없어요."); return; }
     imp = Object.assign({}, d, { meeting: d.meeting === "임시" ? "임시" : "정기",
-      agenda: d.agenda.map(a => ({ title: String(a.title || ""), result: ["의결", "보류", "부결"].includes(a.result) ? a.result : "", decision: String(a.decision || ""), votes: a.votes || {}, id: a.id || "" })) });
+      agenda: d.agenda.map(a => ({ n: +a.n || 0, title: String(a.title || ""), result: ["의결", "보류", "부결"].includes(a.result) ? a.result : "", decision: String(a.decision || ""), votes: a.votes || {}, id: a.id || "" })) });
     impMatch(); show("imp");
   }
   // 주소에 ?import=이름 이 있으면 ../imports/이름.json 을 미리 채움
@@ -703,10 +714,12 @@ ${agenda}`;
       const m = docData;
       st = { id: m.id, date: m.date, meeting: m.meeting, place: m.place || "", attendees: m.attendees || "", writer: m.writer || "",
         members: m.members || "", present: m.present || "", startedAt: m.startedAt || "", endedAt: m.endedAt || "", isPublic: !!m.public,
-        opening: m.opening || "", agenda: (m.agenda || []).map(x => ({ id: x.id || "", no: x.no || "", title: x.title, result: x.result || "", decision: x.decision || "", transcript: x.transcript || "", votes: x.votes || {} })),
+        opening: m.opening || "", agenda: (m.agenda || []).map(x => ({ id: x.id || "", no: x.no || "", n: x.n || 0, title: x.title, result: x.result || "", decision: x.decision || "", transcript: x.transcript || "", votes: x.votes || {} })),
         audio: (m.audio || []).map(x => ({ seq: x.seq, name: x.name, url: x.url })), segN: Math.max(0, ...(m.audio || []).map(x => +x.seq || 0)),
         cur: -1, recMs: 0, saved: false, editing: true };
-      saveDraft(true); show("live"); msg("저장된 회의록을 수정 중이에요. 고친 뒤 「💾 회의 종료·저장」을 누르세요.");
+      const before = st.agenda.filter(x => x.id).length; autoLink(st.agenda, st.meeting, true); const linked = st.agenda.filter(x => x.id).length - before;
+      saveDraft(true); if (linked) { show("finish"); msg(`연결이 빠진 안건 ${linked}건을 액션리스트 항목과 자동으로 짝지었어요. 🔗 칸을 확인하고 「저장하기」를 누르세요.`); return; }
+      show("live"); msg("저장된 회의록을 수정 중이에요. 고친 뒤 「💾 회의 종료·저장」을 누르세요.");
     }
     if (a === "resume") { st = loadDraft(); if (!st) return; show("live"); pump(); }
     if (a === "discard") {
@@ -746,7 +759,7 @@ ${agenda}`;
         members: numOnly(imp.members), present: numOnly(imp.present), startedAt: imp.startedAt || "", endedAt: imp.endedAt || imp.startedAt || "", isPublic: true,
         opening: imp.source ? `(${imp.source} 기준으로 작성)` : "",
         agenda: imp.agenda.map(x => { const it = items.find(i => String(i._id || i.id) === x.id);
-          return { id: x.id || "", no: it ? it.no : "", title: x.title, result: x.result, decision: x.decision, transcript: "", votes: x.votes || {} }; }),
+          return { id: x.id || "", no: it ? it.no : "", n: x.n || 0, title: x.title, result: x.result, decision: x.decision, transcript: "", votes: x.votes || {} }; }),
         cur: -1, audio: [], segN: 0, recMs: 0, saved: false };
       imp = null; impText = ""; saveDraft(true); show("finish");
     }
