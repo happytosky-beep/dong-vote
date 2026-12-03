@@ -582,6 +582,11 @@ ${agenda}`;
   if (impName) fetch(`../imports/${impName}.json`, { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => { impText = t; if (screen === "home") paintHome(); }).catch(() => {});
 
   const applyText = a => a.result === "의결" ? "완료 처리 · 다음 안건에서 빠짐" : a.result === "부결" ? "상태 보류 · 다음 안건에서 빠짐" : a.result === "보류" ? "다음 안건에 남김" : "다음 안건에서 빠짐";
+  function linkOpts(sel) {
+    sel = String(sel || "");
+    return `<option value="">🔗 액션리스트 항목과 연결 안 함</option>` + items.slice().sort((a, b) => (!window.isNextAg || !window.isNextAg(a)) - (!window.isNextAg || !window.isNextAg(b)) || (a.no || 0) - (b.no || 0))
+      .map(i => { const id = String(i._id || i.id); return `<option value="${esc(id)}" ${id === sel ? "selected" : ""}>🔗 #${esc(i.no)} ${window.isNextAg && window.isNextAg(i) ? "📌 " : ""}${esc(i.title)}${i.status === "완료" ? " (완료)" : ""}</option>`; }).join("");
+  }
   function paintFinish() {
     const au = st.audio || [];
     root.innerHTML = `<div class="mcard"><h3>💾 회의 종료·저장</h3>
@@ -590,7 +595,8 @@ ${agenda}`;
       <label style="font-size:14px;color:var(--ink)"><input type="checkbox" id="mPublic" ${st.isPublic ? "checked" : ""} style="width:auto"> 📢 입주민에게 공개 (안건·결과·표결·결정 내용만. 받아쓰기·녹음은 공개 안 됨)</label>
       ${st.members ? `<div class="sub" style="margin-top:4px">재적 ${esc(st.members)}명 · 출석 ${esc(st.present || "?")}명</div>` : ""}
       <div style="margin-top:8px">${st.agenda.map((a, i) => `<div class="agline"><b>${i + 1}. ${esc(a.title)}</b>
-        <span>${a.result ? `<span class="res-${a.result}">${a.result}</span>` : "논의만"}${voteStr(a.votes) ? " (" + voteStr(a.votes) + ")" : ""}${a.decision ? " · " + esc(a.decision) : ""} → ${a.id ? applyText(a) : "회의록에만 기록"}</span></div>`).join("")}</div>
+        <span>${a.result ? `<span class="res-${a.result}">${a.result}</span>` : "논의만"}${voteStr(a.votes) ? " (" + voteStr(a.votes) + ")" : ""}${a.decision ? " · " + esc(a.decision) : ""} → ${a.id ? applyText(a) : "<b style='color:#c0392b'>연결된 항목 없음 · 회의록에만 기록</b>"}</span>
+        <select data-k="linkSel" data-i="${i}" style="width:100%;margin-top:4px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">${linkOpts(a.id)}</select></div>`).join("")}</div>
       ${au.some(a => !a.url) ? `<div class="note">아직 드라이브에 안 올라간 녹음 ${au.filter(a => !a.url).length}개는 저장할 때 다시 올려요.</div>` : ""}
       <div class="mrow" style="justify-content:space-between"><button class="b" data-a="back">← 회의 화면으로</button><button class="b pri" data-a="save">저장하기</button></div>
       <div id="mMsg"></div></div>
@@ -757,7 +763,7 @@ ${agenda}`;
     }
   });
   root.addEventListener("input", e => {
-    const el = e.target; if (!st || !el.dataset || el.dataset.k === undefined || el.dataset.k === "impSel") return;
+    const el = e.target; if (!st || !el.dataset || el.dataset.k === undefined || el.dataset.k === "impSel" || el.dataset.k === "linkSel") return;
     const k = el.dataset.k;
     if (el.dataset.i === "m") { st[k] = numOnly(el.value); const q = el.closest(".votes").querySelector("span.sub"); if (q) q.outerHTML = quorumNote() || "<span></span>"; else el.closest(".votes").insertAdjacentHTML("beforeend", quorumNote()); saveDraft(); return; }
     const i = +el.dataset.i;
@@ -769,6 +775,10 @@ ${agenda}`;
   root.addEventListener("change", e => {
     if (e.target.id === "mWithTr") $m("#mTrBlock").style.display = e.target.checked ? "" : "none";
     if (e.target.id === "mMeet") { const p = $m("#mPick"); if (p) p.innerHTML = pickHtml(e.target.value); }
+    if (e.target.dataset && e.target.dataset.k === "linkSel" && st) {
+      const a = st.agenda[+e.target.dataset.i], it = items.find(i => String(i._id || i.id) === e.target.value);
+      a.id = e.target.value; a.no = it ? it.no : ""; saveDraft(true); const y = window.scrollY; paintFinish(); window.scrollTo(0, y); return;
+    }
     if (e.target.dataset && e.target.dataset.k === "impSel" && imp) { imp.agenda[+e.target.dataset.i].id = e.target.value; return; }
     if (e.target.id === "mPublic" && st) { st.isPublic = e.target.checked; saveDraft(); }
   });
