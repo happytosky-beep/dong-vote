@@ -309,7 +309,7 @@
     return `<div class="sub" style="margin:6px 0">이번 회의에서 다룰 안건을 고르세요 (${all.length}건 중) <button class="b" data-a="pickAll" style="padding:3px 8px;font-size:12px">전체</button> <button class="b" data-a="pickNone" style="padding:3px 8px;font-size:12px">해제</button></div>
       <div class="picklist">${all.map(i => `<label class="pk"><input type="checkbox" value="${esc(i._id || i.id)}" ${meeting === "임시" || !anyNum || isNumbered(i) ? "checked" : ""}> <span>${esc(i.title)} <small style="color:var(--sub)">#${esc(i.no)}</small></span></label>`).join("")}</div>`;
   }
-  function show(s) { screen = s; ({ gate: paintGate, home: paintHome, live: paintLive, finish: paintFinish, doc: paintDoc })[s](); }
+  function show(s) { screen = s; ({ gate: paintGate, home: paintHome, live: paintLive, finish: paintFinish, doc: paintDoc, imp: paintImp })[s](); }
 
   /* ---------- 입주민 공개 회의록 ---------- */
   let pubData = null, docAdmin = false;
@@ -342,6 +342,10 @@
       ${d && !d.saved ? `<div class="mcard" style="border-color:#c0392b"><h3>⏺ 작성 중인 회의록이 있어요</h3>
         <div class="sub">${esc(d.date)} ${esc(d.meeting)}회의 · 안건 ${d.agenda.length}건 · 녹음 ${(d.audio || []).length}개${(d.audio || []).some(a => !a.url) ? " (업로드 남음)" : ""}</div>
         <div class="mrow"><button class="b pri" data-a="resume">이어서 하기</button><button class="b danger" data-a="discard">초안 삭제</button></div></div>` : ""}
+      <div class="mcard"><h3>📄 결과 공고로 회의록 만들기</h3>
+        <div class="sub">녹음 없이 끝난 회의는 결과 공고 내용을 붙여넣으면 액션리스트 항목과 자동으로 짝지어 회의록을 만들어요.</div>
+        <textarea id="mImpTxt" placeholder='{"date":"2026-12-02","meeting":"정기","agenda":[{"title":"…","result":"의결","decision":"…"}]}' style="min-height:${impText ? 120 : 60}px">${esc(impText)}</textarea>
+        <div class="mrow"><button class="b ${impText ? "pri" : ""}" data-a="impLoad">불러와서 짝짓기 ▶</button></div></div>
       <div class="mcard"><h3>🎙 새 회의 시작</h3>
         <div class="sub">지금 「다음 안건」에 올라 있는 안건이 회의 구분에 맞춰 자동으로 들어가요. 회의 중에 안건을 더 추가할 수도 있어요.</div>
         <div class="mgrid">
@@ -530,6 +534,53 @@ ${agenda}`;
     const el = $m(`#mA${st.cur}`); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
+  /* ---------- 결과 공고 가져오기 ---------- */
+  let imp = null, impText = "";
+  const normT = t => String(t || "").replace(/^\[안건\s*\d+\]\s*/, "").replace(/의\s*건$|건$/, "").replace(/[\s·.,()\[\]「」"'-]/g, "");
+  const bigr = t => { const g = new Set(); for (let k = 0; k < t.length - 1; k++) g.add(t.slice(k, k + 2)); return g; };
+  function simT(a, b) {
+    a = normT(a); b = normT(b); if (!a || !b) return 0; if (a.includes(b) || b.includes(a)) return 1;
+    const A = bigr(a), B = bigr(b); let n = 0; A.forEach(x => { if (B.has(x)) n++; });
+    return A.size + B.size ? 2 * n / (A.size + B.size) : 0;
+  }
+  const STOPW = new Set(["의", "건", "심의", "선정", "결정", "변경", "추인", "및", "관련", "안건"]);
+  const toks = t => String(t || "").replace(/^\[안건\s*\d+\]/, "").split(/[\s·,()\[\]/]+/).map(w => w.replace(/(의|을|를|에|과|와)$/, "")).filter(w => w.length >= 2 && !STOPW.has(w));
+  const tokHit = (a, b) => { const B = String(b || ""); return toks(a).filter(w => B.includes(w) || B.includes(w.slice(0, 2))).length; };
+  function impMatch() {
+    const used = new Set();
+    const pool = items.filter(i => i.status !== "완료");
+    imp.agenda.forEach(a => {
+      let best = null, bs = 0;
+      pool.forEach(i => { const id = String(i._id || i.id); if (used.has(id)) return;
+        const sc = simT(a.title, i.title) + 0.15 * Math.min(3, tokHit(a.title, i.title)) + simT(a.title + a.decision, (i.title || "") + (i.resolve || "")) * 0.3 + (window.isNextAg && window.isNextAg(i) ? 0.1 : 0);
+        if (sc > bs) { bs = sc; best = id; } });
+      a.id = bs >= 0.4 ? best : ""; a.score = bs; if (a.id) used.add(a.id);
+    });
+  }
+  function paintImp() {
+    const opts = sel => `<option value="">— 목록에 없음 (회의록에만 기록) —</option>` + items.filter(i => i.status !== "완료" || String(i._id || i.id) === sel)
+      .sort((a, b) => (a.no || 0) - (b.no || 0)).map(i => { const id = String(i._id || i.id);
+        return `<option value="${esc(id)}" ${id === sel ? "selected" : ""}>#${esc(i.no)} ${esc(i.title)}</option>`; }).join("");
+    root.innerHTML = `<div class="mcard"><h3>📄 ${esc(ymdK(imp.date))} ${esc(imp.meeting)}회의 — 액션리스트 짝짓기</h3>
+      <div class="sub">${esc(imp.source || "결과 공고")} · 자동으로 짝지은 항목을 확인하고 틀린 것만 고쳐주세요.</div>
+      ${imp.agenda.map((a, i) => `<div class="acard"><div class="at">${i + 1}. ${esc(a.title)} <span class="res-${esc(a.result)}">${esc(a.result || "논의")}</span></div>
+        <div class="sub">${esc(a.decision || "")}</div>
+        <label>액션리스트 항목 ${a.id ? "" : "<b style='color:#c0392b'>· 못 찾음</b>"}</label><select data-k="impSel" data-i="${i}">${opts(a.id)}</select></div>`).join("")}
+      <div class="mrow" style="justify-content:space-between"><button class="b" data-a="toHome">← 취소</button><button class="b pri" data-a="impMake">회의록 만들기 ▶</button></div>
+      <div id="mMsg"></div></div>`;
+  }
+  function impStart(txt) {
+    let d; try { d = JSON.parse(txt); } catch (e) { msg("형식이 올바르지 않아요 (JSON)."); return; }
+    if (!d || !Array.isArray(d.agenda) || !d.agenda.length) { msg("안건 목록(agenda)이 없어요."); return; }
+    imp = Object.assign({}, d, { meeting: d.meeting === "임시" ? "임시" : "정기",
+      agenda: d.agenda.map(a => ({ title: String(a.title || ""), result: ["의결", "보류", "부결"].includes(a.result) ? a.result : "", decision: String(a.decision || ""), votes: a.votes || {}, id: a.id || "" })) });
+    impMatch(); show("imp");
+  }
+  // 주소에 ?import=이름 이 있으면 ../imports/이름.json 을 미리 채움
+  const impName = (new URLSearchParams(location.search).get("import") || "").replace(/[^0-9A-Za-z_-]/g, "");
+  let impPending = !!impName;
+  if (impName) fetch(`../imports/${impName}.json`, { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => { impText = t; if (screen === "home") paintHome(); }).catch(() => {});
+
   const applyText = a => a.result === "의결" ? "완료 처리 · 다음 안건에서 빠짐" : a.result === "부결" ? "상태 보류 · 다음 안건에서 빠짐" : a.result === "보류" ? "다음 안건에 남김" : "다음 안건에서 빠짐";
   function paintFinish() {
     const au = st.audio || [];
@@ -682,6 +733,17 @@ ${agenda}`;
       const v = $m("#mAddT").value.trim(); if (!v) return;
       st.agenda.push({ id: "", no: "", title: v, result: "", decision: "", transcript: "", votes: {} }); saveDraft(true); goAgenda(st.agenda.length - 1);
     }
+    if (a === "impLoad") { const v = ($m("#mImpTxt").value || "").trim(); if (v) { impText = v; impStart(v); } }
+    if (a === "impMake") {
+      const dft = loadDraft(); if (dft && !dft.saved) { msg("작성 중인 다른 회의록 초안이 있어요. 회의록 첫 화면에서 먼저 저장하거나 삭제해 주세요."); return; }
+      st = { id: "m" + Date.now(), date: imp.date, meeting: imp.meeting, place: imp.place || "", attendees: imp.attendees || "", writer: imp.writer || "",
+        members: numOnly(imp.members), present: numOnly(imp.present), startedAt: imp.startedAt || "", endedAt: imp.endedAt || imp.startedAt || "", isPublic: true,
+        opening: imp.source ? `(${imp.source} 기준으로 작성)` : "",
+        agenda: imp.agenda.map(x => { const it = items.find(i => String(i._id || i.id) === x.id);
+          return { id: x.id || "", no: it ? it.no : "", title: x.title, result: x.result, decision: x.decision, transcript: "", votes: x.votes || {} }; }),
+        cur: -1, audio: [], segN: 0, recMs: 0, saved: false };
+      imp = null; impText = ""; saveDraft(true); show("finish");
+    }
     if (a === "toHome") { if (recOn) { msg("녹음 중에는 나갈 수 없어요. 먼저 ⏹ 정지를 눌러주세요."); return; } show("home"); }
     if (a === "finish") { if (recOn) await stopAll(); show("finish"); }
     if (a === "back") show("live");
@@ -695,7 +757,7 @@ ${agenda}`;
     }
   });
   root.addEventListener("input", e => {
-    const el = e.target; if (!st || !el.dataset || el.dataset.k === undefined) return;
+    const el = e.target; if (!st || !el.dataset || el.dataset.k === undefined || el.dataset.k === "impSel") return;
     const k = el.dataset.k;
     if (el.dataset.i === "m") { st[k] = numOnly(el.value); const q = el.closest(".votes").querySelector("span.sub"); if (q) q.outerHTML = quorumNote() || "<span></span>"; else el.closest(".votes").insertAdjacentHTML("beforeend", quorumNote()); saveDraft(); return; }
     const i = +el.dataset.i;
@@ -707,12 +769,16 @@ ${agenda}`;
   root.addEventListener("change", e => {
     if (e.target.id === "mWithTr") $m("#mTrBlock").style.display = e.target.checked ? "" : "none";
     if (e.target.id === "mMeet") { const p = $m("#mPick"); if (p) p.innerHTML = pickHtml(e.target.value); }
+    if (e.target.dataset && e.target.dataset.k === "impSel" && imp) { imp.agenda[+e.target.dataset.i].id = e.target.value; return; }
     if (e.target.id === "mPublic" && st) { st.isPublic = e.target.checked; saveDraft(); }
   });
 
   /* ---------- 탭 연결 ---------- */
   const baseRender = window.render;
   window.render = function () {
+    if (impPending && (getPin() || window.ROLE === "board") && view !== "minutes") {
+      impPending = false; view = "minutes"; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.v === "minutes"));
+    }
     const on = view === "minutes";
     document.body.classList.toggle("mtg-on", on);
     if (!on) return baseRender.apply(this, arguments);   // 다른 탭: 기존 화면 (회의 화면과 녹음은 그대로 유지)
