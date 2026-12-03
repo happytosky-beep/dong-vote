@@ -175,6 +175,8 @@ function fromMRow_(r) {
   const o = {}; MCOLS.forEach((k, i) => o[k] = r[i]);
   ['agenda', 'audio', 'applied'].forEach(k => { try { o[k] = JSON.parse(o[k] || '[]'); } catch (e) { o[k] = []; } });
   o.id = String(o.id); o.public = o.public === 'Y';
+  // 시트가 날짜 칸을 날짜로 바꿔 저장하면 UTC로 읽혀 하루 밀림(12/2 → 12/1) → 스크립트 시간대 기준 문자열로 되돌림
+  if (o.date instanceof Date) o.date = Utilities.formatDate(o.date, Session.getScriptTimeZone() || 'Asia/Seoul', 'yyyy-MM-dd');
   return o;
 }
 // 입주민 공개용: 결정 사항만 (받아쓰기·녹음 제외)
