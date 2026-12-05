@@ -133,6 +133,7 @@ apply(l);document.addEventListener("DOMContentLoaded",function(){apply(document.
     <button class="tab" data-v="owner">담당자별</button>
     <button class="tab" data-v="plan">📋 운영안</button>
     <button class="tab" data-v="minutes">📝 회의록</button>
+    <button class="tab" data-v="faq">❓ FAQ</button>
     <button class="tab" data-v="resident">🏠 입주민</button>
   </div>
   <div class="bar">
@@ -522,7 +523,7 @@ function setRole(r){
   document.body.classList.toggle("role-resident",r==="resident");
   document.body.classList.toggle("role-board",r==="board");
   document.body.classList.toggle("gate-on",!r);
-  if(r==="resident"&&!["agenda","opinions","minutes","resident"].includes(view)){view="agenda";document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.v==="agenda"));}
+  if(r==="resident"&&!["agenda","opinions","minutes","faq","resident"].includes(view)){view="agenda";document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.v==="agenda"));}
 }
 async function load(){
   if(!getPin()&&!resToken()){setRole("");if(window.showGate)window.showGate();return;}
@@ -541,7 +542,8 @@ setInterval(()=>{if(!document.hidden&&window.ROLE&&!$("#edit").classList.contain
 </script>
 <script src="../minutes.js?v=9"></script>
 <script src="resident.js?v=7"></script>
+<script src="faq.js?v=1"></script>
 <script src="pwa.js?v=1"></script>
-<script src="tour.js?v=1"></script>
+<script src="tour.js?v=3"></script>
 </body>
 </html>
