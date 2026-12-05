@@ -51,6 +51,7 @@
   body.plan-on #out,body.plan-on .bar,body.plan-on .chips,body.plan-on #kpis,body.plan-on .fab,body.plan-on main>.acts{display:none!important}
   #plan iframe{width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;min-height:70vh}
   .rcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+  .ralias{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
   .rcard h3{margin:0 0 6px;font-size:16px}
   .rcard label{display:block;font-size:12px;color:var(--sub);margin:8px 0 3px}
   .rcard input,.rcard select,.rcard textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
@@ -152,7 +153,8 @@
         <div class="rrow" style="justify-content:center;margin-top:12px"><button class="b" data-theme-btn data-a="theme">${typeof themeLabel === "function" ? themeLabel() : "☀️ 밝게"}</button></div></div>`;
     else {
       const s = me.status || "none";
-      h = `<div class="rcard"><h3>🏠 ${esc(me.nickname || "입주민")}님 <span class="rbadge ${esc(s)}">${STATUS[s] || s}</span>${roleBadge(me.role)}</h3>
+      h = `<div class="rcard"><h3>🏠 ${esc(me.alias || me.nickname || "입주민")}님 <span class="rbadge ${esc(s)}">${STATUS[s] || s}</span>${roleBadge(me.role)}</h3>
+        ${aliasHtml()}
         ${s === "approved" ? `<div class="sub">${who(me)} · ${me.role ? "전체 화면을 쓸 수 있어요." : "입주민 전용 기능을 쓸 수 있어요."}</div>` : ""}
         ${s === "pending" ? `<div class="sub">${who(me)} · <b>${ROLE_NAME[me.reqRole] || "입주민"}</b>(으)로 신청했어요. ${me.reqRole && me.reqRole !== "resident" ? "회장(편집 비밀번호 보유자)이" : "입대의가"} 확인한 뒤 승인해요.</div>` : ""}
         ${s === "rejected" || s === "revoked" ? `<div class="sub">사유: ${esc(me.reason || "-")} · 내용을 확인하고 다시 신청해 주세요.</div>` : ""}
@@ -163,6 +165,14 @@
         <label>편집 비밀번호</label><input id="rPin" type="password" autocomplete="current-password"><div class="rrow"><button class="b" data-a="pinIn">들어가기</button></div></details>`;
     root.innerHTML = h + `<div id="rMsg">${lastMsg ? `<div class="note">${esc(lastMsg)}</div>` : ""}</div>` + (admin() && !gated() ? adminHtml() : "");
     if (admin() && !gated() && adminList === null) loadAdmin();
+  }
+  function aliasHtml() {
+    if (!me || !me.alias) return `<div class="ralias"><span class="sub">🙂 닉네임은 다음 로그인 때 자동으로 만들어져요.</span> <button class="b" data-a="aliasRandom">지금 만들기</button></div>`;
+    return `<div class="ralias">
+      <div class="sub">🙂 라운지에서 쓰는 닉네임이에요. 의견 글에는 동·호수 대신 이 이름이 보여요. (카카오 닉네임: ${esc(me.nickname || "-")})</div>
+      <div class="rrow" style="align-items:center"><input id="rAlias" value="${esc(me.alias)}" maxlength="12" aria-label="닉네임" style="flex:1;min-width:140px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit">
+        <button class="b pri" data-a="aliasSave">저장</button><button class="b" data-a="aliasRandom" title="형용사+동물로 새로 뽑기">🎲 새로 뽑기</button></div>
+      <div class="sub" style="font-size:12px">2~12자 · 한글·영문·숫자 · 동·호수는 넣을 수 없어요</div></div>`;
   }
   function applyHtml() {
     const off = applyRole === "office", res = applyRole === "resident";
@@ -248,6 +258,10 @@
     try {
       if (a === "logout") { ls.del(TK); ls.del(ME); me = null; if (typeof setPin === "function") setPin(""); location.replace(REDIRECT); return; }
       if (a === "refresh") { const r = await rapi({ action: "res_me" }); saveMe(r.me); if (gated() && r.me.status === "approved") { location.replace(REDIRECT); return; } paint(); msg("최신 상태예요."); }
+      if (a === "aliasSave" || a === "aliasRandom") {
+        const body = a === "aliasRandom" ? { action: "res_alias", random: true } : { action: "res_alias", alias: ($r("#rAlias").value || "").trim() };
+        const r = await rapi(body); saveMe(r.me); paint(); msg(a === "aliasRandom" ? `새 닉네임: ${r.me.alias}` : "닉네임을 바꿨어요.");
+      }
       if (a === "pinIn") { const p = ($r("#rPin").value || "").trim(); if (!p) return; await api({ action: "check", pin: p }); setPin(p); location.replace(REDIRECT); return; }
       if (a === "role") { await api({ action: "res_role", pin: getPin(), key: t.dataset.k, role: t.dataset.r }); adminList = null; paint(); msg(t.dataset.r ? "동대표 권한을 줬어요. 그분이 다시 로그인하면 전체 화면이 보여요." : "동대표 권한을 뺐어요."); }
       if (a === "leave") {

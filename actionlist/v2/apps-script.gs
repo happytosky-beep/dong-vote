@@ -17,7 +17,7 @@ const KAKAO_KEY_INIT = '여기에_카톡연동키';   // 카카오 채널 챗봇
 const SITE_URL = '';                       // 의견함 주소 (답변 문구에 표시)
 const ITEMS = 'items', OPS = 'opinions';
 const COLS = ['id','no','cat','title','contacts','quick','resolve','owner','proposer','priority','status','letter','agenda','due','note','updatedAt','agendaOrder','meeting'];
-const OCOLS = ['id','no','cat','title','body','dong','relNo','status','reply','linkedNo','likes','likedBy','createdAt','updatedAt','source'];
+const OCOLS = ['id','no','cat','title','body','dong','relNo','status','reply','linkedNo','likes','likedBy','createdAt','updatedAt','source','author','authorKey'];
 
 function sheet_(name, cols) {
   const ss = SpreadsheetApp.getActive();
@@ -53,7 +53,8 @@ function toORow_(o) { return OCOLS.map(k => str_(o[k])); }
 function fromORow_(r) {
   const o = {}; OCOLS.forEach((k, i) => o[k] = r[i]);
   o.no = Number(o.no) || 0; o.likes = Number(o.likes) || 0;
-  delete o.likedBy; o._id = String(o.id);
+  delete o.likedBy; delete o.authorKey; o._id = String(o.id);
+  o.title = maskDH_(o.title); o.body = maskDH_(o.body); o.dong = ''; o.author = str_(o.author);
   return o;
 }
 function rows_(s) { const v = s.getDataRange().getValues(); return v.length < 2 ? [] : v.slice(1).filter(r => r[0]); }
@@ -331,7 +332,7 @@ function resPut_(o) {
   const s = rsheet_(), vals = [RCOLS.map(k => cell_(o[k]))];
   if (o._row) s.getRange(o._row, 1, 1, RCOLS.length).setValues(vals); else s.appendRow(vals[0]);
 }
-function resPublic_(o) { return { nickname: o.nickname, dong: o.dong, ho: o.ho, status: o.status || 'none', reason: o.reason, provider: o.provider, role: o.role || '', reqRole: o.reqRole || 'resident', title: o.title || '' }; }
+function resPublic_(o) { return { alias: o.key ? aliasOf_(o.key, true) : '', nickname: o.nickname, dong: o.dong, ho: o.ho, status: o.status || 'none', reason: o.reason, provider: o.provider, role: o.role || '', reqRole: o.reqRole || 'resident', title: o.title || '' }; }
 // 승인된 입주민인지 (의견 제한 등에 사용)
 // 동대표·관리사무소 가입 코드
 function normCode_(v) { return str_(v).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
@@ -412,9 +413,15 @@ function resident_(b, now) {
     resPut_(r);
     return json_({ ok: true, me: resPublic_(r) });
   }
+  if (b.action === 'res_alias') {   // 닉네임 바꾸기 (random: 새로 뽑기)
+    if (b.random) { aliasSet_(r.key, aliasNew_(), ''); return json_({ ok: true, me: resPublic_(r) }); }
+    const name = str_(b.alias).replace(/\s+/g, ' ').trim(), err = aliasCheck_(name, r.key);
+    if (err) return json_({ ok: false, error: err });
+    aliasSet_(r.key, name, 'Y'); return json_({ ok: true, me: resPublic_(r) });
+  }
   if (b.action === 'res_leave') {   // 본인 탈퇴: 기록·사진 삭제
     if (r.photoId) { try { DriveApp.getFileById(r.photoId).setTrashed(true); } catch (e) {} }
-    rsheet_().deleteRow(r._row); return json_({ ok: true });
+    aliasDel_(r.key); rsheet_().deleteRow(r._row); return json_({ ok: true });
   }
   return json_({ ok: false, error: '알 수 없는 작업' });
 }
@@ -485,20 +492,21 @@ function doPost(e) {
     if (b.userRequest) return kakao_(e, b, now);
     // ---- 입주민 로그인·인증 신청 ----
     if (b.action === 'data') return data_(b);
-    if (/^res_(login|me|apply|leave)$/.test(str_(b.action))) { try { return resident_(b, now); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
+    if (/^res_(login|me|apply|leave|alias)$/.test(str_(b.action))) { try { return resident_(b, now); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
     // ---- 입주민 (비밀번호 없음) ----
     if (b.action === 'opinion_add') {
       if (RES_ONLY_OPINIONS && !isResident_(b.token) && !pinOk_(b)) return json_({ ok: false, error: '입주민 인증 후 이용할 수 있어요' });
       const it = b.item || {};
-      const title = str_(it.title).trim().slice(0, 80), body = str_(it.body).trim().slice(0, 1500);
+      const title = maskDH_(str_(it.title).trim().slice(0, 80)), body = maskDH_(str_(it.body).trim().slice(0, 1500));
       if (!title || !body) return json_({ ok: false, error: '제목과 내용을 입력하세요' });
+      const au = opAuthor_(b); opHeader_();
       const cid = str_(b.cid).slice(0, 40);
       const cache = CacheService.getScriptCache();
       if (cid && cache.get('op_' + cid)) return json_({ ok: false, error: '잠시 후 다시 등록해 주세요 (1분 간격)' });
       const s = sheet_(OPS, OCOLS);
       const o = { id: 'o' + Date.now(), no: maxNo_(s.getDataRange().getValues()) + 1, cat: str_(it.cat).slice(0, 30),
-        title: title, body: body, dong: str_(it.dong).slice(0, 10), relNo: str_(it.relNo).slice(0, 10),
-        status: '접수', reply: '', linkedNo: '', likes: 0, likedBy: '', createdAt: now, updatedAt: now, source: '웹' };
+        title: title, body: body, dong: '', relNo: str_(it.relNo).slice(0, 10),
+        status: '접수', reply: '', linkedNo: '', likes: 0, likedBy: '', createdAt: now, updatedAt: now, source: '웹', author: au.alias, authorKey: au.key };
       s.appendRow(toORow_(o));
       if (cid) cache.put('op_' + cid, '1', 60);
       return json_({ ok: true });
@@ -636,4 +644,70 @@ function faqAsk_(b) {
   if (j.stop_reason === 'refusal') return { ok: true, answer: '이 질문에는 답하기 어려워요. 3단지 카페에 문의해 주세요.' };
   const answer = (j.content || []).filter(x => x.type === 'text').map(x => x.text).join('').trim();
   return { ok: true, answer: answer || '답변을 만들지 못했어요. 다시 물어봐 주세요.' };
+}
+
+// =====================================================================
+// 🙂 닉네임 — 처음엔 "빛나는 꾀꼬리"처럼 형용사+동물로 자동 생성, 내 정보에서 바꿀 수 있음
+//  · aliases 시트(key, alias, custom, updatedAt) — 카카오 닉네임과 따로 저장해서 로그인해도 덮어쓰지 않음
+//  · 의견 글에는 동·호수 대신 닉네임이 보임. 글에 쓴 동·호수는 "○○○동 ○○○호"로 가려서 보여줌
+// =====================================================================
+const ALIAS = 'aliases', ACOLS = ['key', 'alias', 'custom', 'updatedAt'];
+const ALIAS_ADJ = ['빛나는', '용감한', '다정한', '씩씩한', '수줍은', '느긋한', '반짝이는', '포근한', '상냥한', '명랑한',
+  '슬기로운', '날쌘', '졸린', '행복한', '조용한', '즐거운', '따뜻한', '부지런한', '신나는', '귀여운',
+  '든든한', '재빠른', '너그러운', '웃는', '꿈꾸는', '노래하는', '산책하는', '차분한', '싱그러운', '상쾌한',
+  '똑똑한', '엉뚱한', '해맑은', '우아한', '늠름한', '깜찍한', '순한', '향기로운', '배부른', '설레는'];
+const ALIAS_ANIMAL = ['꾀꼬리', '다람쥐', '수달', '고슴도치', '펭귄', '판다', '부엉이', '고래', '여우', '토끼',
+  '사슴', '코알라', '햄스터', '돌고래', '참새', '두루미', '거북이', '너구리', '고양이', '강아지',
+  '오리', '해달', '미어캣', '알파카', '기린', '코끼리', '나무늘보', '앵무새', '까치', '호랑이',
+  '사자', '물개', '백조', '청설모', '비버', '라쿤', '반딧불이', '나비', '무당벌레', '곰'];
+
+function aliasValues_() { return sheet_(ALIAS, ACOLS).getDataRange().getValues(); }
+function aliasNew_(v) {
+  const used = {}; (v || aliasValues_()).slice(1).forEach(r => used[str_(r[1])] = 1);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  for (let i = 0; i < 60; i++) { const n = pick(ALIAS_ADJ) + ' ' + pick(ALIAS_ANIMAL); if (!used[n]) return n; }
+  for (let i = 0; i < 200; i++) { const n = pick(ALIAS_ADJ) + ' ' + pick(ALIAS_ANIMAL) + (i + 2); if (!used[n]) return n; }
+  return '이웃 ' + Date.now() % 100000;
+}
+function aliasSet_(key, name, custom) {
+  const s = sheet_(ALIAS, ACOLS), v = s.getDataRange().getValues(), row = [key, name, custom || '', new Date().toISOString()];
+  for (let i = 1; i < v.length; i++) if (str_(v[i][0]) === key) { s.getRange(i + 1, 1, 1, ACOLS.length).setValues([row]); return name; }
+  s.appendRow(row); return name;
+}
+function aliasOf_(key, create) {
+  if (!key) return '';
+  const v = aliasValues_();
+  for (let i = 1; i < v.length; i++) if (str_(v[i][0]) === key) return str_(v[i][1]);
+  return create ? aliasSet_(key, aliasNew_(v), '') : '';
+}
+function aliasDel_(key) {
+  const s = sheet_(ALIAS, ACOLS), v = s.getDataRange().getValues();
+  for (let i = v.length - 1; i >= 1; i--) if (str_(v[i][0]) === key) s.deleteRow(i + 1);
+}
+function aliasCheck_(name, key) {
+  if (name.length < 2 || name.length > 12) return '닉네임은 2~12자로 정해 주세요';
+  if (!/^[가-힣a-zA-Z0-9 ]+$/.test(name)) return '닉네임은 한글·영문·숫자·띄어쓰기만 쓸 수 있어요';
+  if (/\d{2,4}\s*(동|호)|\d{3}\s*-\s*\d{2,4}|^\d+$/.test(name)) return '동·호수가 드러나는 닉네임은 쓸 수 없어요';
+  if (/(관리사무소|입대의|입주자대표|동대표|회장|관리자|운영자|admin)/i.test(name)) return '운영진으로 오해할 수 있는 이름은 쓸 수 없어요';
+  const v = aliasValues_();
+  for (let i = 1; i < v.length; i++) if (str_(v[i][1]) === name && str_(v[i][0]) !== key) return '이미 다른 분이 쓰는 닉네임이에요';
+  return '';
+}
+// 글 속 동·호수·전화번호 가리기: 301동 101호 / 305동 / 1203호 / 305-101 / 010-…
+function maskDH_(s) {
+  return str_(s)
+    .replace(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/g, '[전화번호]')
+    .replace(/\d{2,4}\s*동\s*\d{1,4}\s*호/g, '○○○동 ○○○호')
+    .replace(/\d{3,4}\s*동(?![안네])/g, '○○○동')
+    .replace(/\d{2,4}\s*호(?![선])/g, '○○○호')
+    .replace(/\b\d{3}\s*-\s*\d{3,4}\b/g, '○○○-○○○');
+}
+function opAuthor_(b) {
+  const k = readTok_(b.token);
+  if (k) return { key: k, alias: aliasOf_(k, true) };
+  return pinOk_(b) ? { key: 'pin', alias: '입대의' } : { key: '', alias: '' };
+}
+function opHeader_() {   // 의견 시트에 author 열이 없으면 제목 줄 갱신
+  const s = sheet_(OPS, OCOLS);
+  if (str_(s.getRange(1, OCOLS.length).getValue()) !== OCOLS[OCOLS.length - 1]) s.getRange(1, 1, 1, OCOLS.length).setValues([OCOLS]).setFontWeight('bold');
 }

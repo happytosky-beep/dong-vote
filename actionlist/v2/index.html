@@ -182,13 +182,13 @@ apply(l);document.addEventListener("DOMContentLoaded",function(){apply(document.
 
 <div class="modal" id="opM"><div class="sheet">
   <h3>💬 의견 내기</h3>
-  <div class="sub">단지 개선 제안을 남겨주세요. 이름·호수·연락처는 적지 마세요. 하자·고장 민원은 <span id="vocHint">관리사무소</span>로 접수해 주세요.</div>
+  <div class="sub">단지 개선 제안을 남겨주세요. 글에는 동·호수 대신 내 닉네임이 보여요. 동·호수를 적어도 자동으로 가려져요. 하자·고장 민원은 <span id="vocHint">관리사무소</span>로 접수해 주세요.</div>
   <form id="opForm">
     <label>분류</label><select name="cat" id="opCat"></select>
     <label>제목 *</label><input name="title" maxlength="80" required placeholder="한 줄로 요약">
     <label>내용 *</label><textarea name="body" maxlength="1500" required placeholder="무엇이 문제이고, 어떻게 바뀌면 좋을지"></textarea>
     <div class="two">
-      <div><label>동 (선택)</label><input name="dong" maxlength="10" placeholder="예: 305동"></div>
+      <div><label>작성자</label><input id="opAuthor" disabled placeholder="내 닉네임으로 올라가요"></div>
       <div><label>관련 액션 번호 (선택)</label><input name="relNo" maxlength="10" placeholder="예: 14"></div>
     </div>
     <div class="foot"><span></span><div style="display:flex;gap:8px"><button type="button" class="b" id="opCancel">취소</button><button class="b pri">등록</button></div></div>
@@ -371,7 +371,7 @@ $("#delBtn").onclick=async()=>{
 $("#copyBtn").onclick=async()=>{
   if(view==="opinions"){
     const d=new Date();let t=`[입주민 의견] ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} 기준\n`;
-    opList().forEach(o=>{t+=`\n💬${o.no} ${o.title} [${o.status} · 공감 ${o.likes||0}]${o.dong?" ("+o.dong+")":""}\n - ${String(o.body).replace(/\n/g," ")}\n${o.reply?" - 입대의 답변: "+String(o.reply).replace(/\n/g," ")+"\n":""}`;});
+    opList().forEach(o=>{t+=`\n💬${o.no} ${o.title} [${o.status} · 공감 ${o.likes||0}]${o.author?" ("+o.author+")":""}\n - ${String(o.body).replace(/\n/g," ")}\n${o.reply?" - 입대의 답변: "+String(o.reply).replace(/\n/g," ")+"\n":""}`;});
     $("#copyArea").value=t;
     try{await navigator.clipboard.writeText(t);$("#copyHint").textContent="클립보드에 복사했습니다.";}catch(e){$("#copyHint").textContent="아래 내용을 길게 눌러 복사하세요.";}
     $("#copyM").classList.add("on");return;
@@ -418,7 +418,7 @@ function opCandBox(){
 function opList(){
   const q=$("#q").value.trim().toLowerCase();
   const rank=o=>["접수","검토중"].includes(o.status)?0:["액션리스트 등록","안건 상정"].includes(o.status)?1:2;
-  return opinions.filter(o=>(!catF||o.cat===catF)&&(!q||[o.title,o.body,o.cat,o.dong,o.reply,"💬"+o.no].join(" ").toLowerCase().includes(q)))
+  return opinions.filter(o=>(!catF||o.cat===catF)&&(!q||[o.title,o.body,o.cat,o.author,o.reply,"💬"+o.no].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>rank(a)-rank(b)||(b.likes||0)-(a.likes||0)||b.no-a.no);
 }
 function opCard(o){
@@ -426,7 +426,7 @@ function opCard(o){
   const dt=o.createdAt?new Date(o.createdAt):null;
   return `<div class="item" data-oid="${esc(o._id)}">
   <div class="ihead"><div class="ititle"><span class="no">💬${esc(o.no)}</span><span>${esc(o.title)}</span></div>
-  <div class="meta"><span class="tag st ost${si}">${esc(o.status)}</span>${o.cat?`<span class="tag">${esc(o.cat)}</span>`:""}${o.dong?`<span class="tag">${esc(o.dong)}</span>`:""}${o.source&&o.source!=="웹"?`<span class="tag">${esc(o.source)}</span>`:""}${o.linkedNo?`<span class="tag agtag">→ 액션 #${esc(o.linkedNo)}</span>`:""}${o.reply?`<span class="tag">답변 있음</span>`:""}${dt&&!isNaN(dt)?`<span class="tag">${dt.getMonth()+1}/${dt.getDate()}</span>`:""}</div></div>
+  <div class="meta"><span class="tag st ost${si}">${esc(o.status)}</span>${o.cat?`<span class="tag">${esc(o.cat)}</span>`:""}${o.author?`<span class="tag">🙂 ${esc(o.author)}</span>`:""}${o.source&&o.source!=="웹"?`<span class="tag">${esc(o.source)}</span>`:""}${o.linkedNo?`<span class="tag agtag">→ 액션 #${esc(o.linkedNo)}</span>`:""}${o.reply?`<span class="tag">답변 있음</span>`:""}${dt&&!isNaN(dt)?`<span class="tag">${dt.getMonth()+1}/${dt.getDate()}</span>`:""}</div></div>
   <div class="ibody">
    <div class="row"><p>${esc(o.body)}</p></div>
    ${o.relNo?`<div class="row"><h4>관련 액션</h4><p>#${esc(o.relNo)}</p></div>`:""}
@@ -474,13 +474,14 @@ function openOp(){
   if(!API){flash("의견함은 저장소 연결 후 열립니다.");return;}
   $("#opCat").innerHTML=[...CATS,"기타"].map(c=>`<option>${c}</option>`).join("");
   $("#opForm").reset();$("#opM").classList.add("on");
+  try{const m=JSON.parse(localStorage.getItem("ipdae_res_me")||"null");$("#opAuthor").value=m&&m.alias?m.alias:(getPin()?"입대의":"");}catch(e){}
 }
 $("#opCancel").onclick=()=>$("#opM").classList.remove("on");
 $("#opForm").onsubmit=async ev=>{
   ev.preventDefault();const f=ev.target,btn=f.querySelector("button.pri");
   btn.disabled=true;btn.textContent="등록 중…";
   try{
-    await api({action:"opinion_add",cid:cid(),item:{cat:f.elements.cat.value,title:f.elements.title.value.trim(),body:f.elements.body.value.trim(),dong:f.elements.dong.value.trim(),relNo:f.elements.relNo.value.trim()}});
+    await api({action:"opinion_add",cid:cid(),item:{cat:f.elements.cat.value,title:f.elements.title.value.trim(),body:f.elements.body.value.trim(),relNo:f.elements.relNo.value.trim()}});
     $("#opM").classList.remove("on");flash("의견이 등록되었습니다. 감사합니다!");
     view="opinions";document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.v==="opinions"));await load();
   }catch(e){flash("등록하지 못했습니다: "+e.message);}
@@ -505,7 +506,7 @@ async function downloadXlsx(){
     ws["!cols"]=[6,16,44,8,8,18,26,5,8,14,44,54,18,60].map(w=>({wch:w}));
     XLSX.utils.book_append_sheet(wb,ws,"액션리스트");
     const ops=(typeof opinions!=="undefined"&&Array.isArray(opinions))?opinions:[];
-    if(ops.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(ops.map(o=>({"번호":o.no,"분류":o.cat,"제목":o.title,"내용":o.body,"동":o.dong,"상태":o.status,"공감":o.likes,"답변":o.reply,"연결 액션":o.linkedNo,"출처":o.source||"웹","등록일":o.createdAt}))),"입주민 의견");
+    if(ops.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(ops.map(o=>({"번호":o.no,"분류":o.cat,"제목":o.title,"내용":o.body,"작성자":o.author||"","상태":o.status,"공감":o.likes,"답변":o.reply,"연결 액션":o.linkedNo,"출처":o.source||"웹","등록일":o.createdAt}))),"입주민 의견");
     XLSX.writeFile(wb,fn+".xlsx");
   }catch(e){
     const keys=Object.keys(rows[0]),q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
@@ -541,7 +542,7 @@ load();
 setInterval(()=>{if(!document.hidden&&window.ROLE&&!$("#edit").classList.contains("on"))load();},60000);
 </script>
 <script src="../minutes.js?v=9"></script>
-<script src="resident.js?v=7"></script>
+<script src="resident.js?v=8"></script>
 <script src="faq.js?v=1"></script>
 <script src="pwa.js?v=1"></script>
 <script src="tour.js?v=3"></script>
