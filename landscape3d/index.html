@@ -243,7 +243,7 @@ dialog .feat li b{font-weight:600}
  </ul>
  <h3>어림한 것</h3>
  <ul>
-  <li>동 높이: 4층(층마다 약 3m)으로 세웠어요. 창 모양과 벽 색은 실제 외관이 아니에요.</li>
+  <li>동 높이: 4층(층마다 약 3m)으로 세웠어요. 벽은 실제처럼 베이지 화강석과 짙은 회색 판의 투톤으로 그렸지만, 창 크기와 배치는 어림이에요.</li>
   <li>수종: 범례의 수종별 그루 수에 맞춰 기호 모양으로 나눈 추정이라, 그루마다 수종이 다를 수 있어요. 나무 키는 심고 몇 년 뒤 크기예요.</li>
   <li>관목: 도면에 수종이 없어 아파트 단지에 흔한 회양목·사철나무, 철쭉류, 조팝나무, 수수꽃다리, 화살나무를 덩어리마다 하나씩 골라 넣었어요. 실제 수종과 다를 수 있어요.</li>
   <li>남쪽 뿜칠 옹벽 높이는 제안서 단면 값(A 6.5m → B 1.6m → C 3m)을, E는 6m로 어림했어요. 옹벽 위 이웃 건물은 5층으로 어림했어요.</li>
@@ -409,6 +409,36 @@ const facade = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + 40, y0); g.lineTo(x0, y0 + 60); g.fill();
   g.fillStyle = '#d6cfc2'; g.fillRect(x0 - 8, y1 + 4, x1 - x0 + 16, 6);
 });
+// 단지 동 외벽: 베이지 화강석 + 창 쪽 짙은 회색 판 띠 (투톤). 한 장 = 가로 9m × 2개 층(6m)
+const facade2 = canvasTex(720, 480, (g, w, h) => {
+  const P = 80, X = m => m * P, Y = m => h - m * P, R = Math.random;
+  g.fillStyle = '#eadfc1'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < 6; y += 0.6) for (let x = (Math.round(y / 0.6) % 2) * 0.6 - 1.2; x < 9; x += 1.2) { g.fillStyle = R() < .5 ? `rgba(255,248,228,${(R() * .1).toFixed(3)})` : `rgba(140,118,80,${(R() * .08).toFixed(3)})`; g.fillRect(X(x), Y(y + 0.6), 1.2 * P, 0.6 * P); }
+  for (let i = 0; i < 20000; i++) { const r = R(); g.fillStyle = r < .4 ? 'rgba(130,108,72,.10)' : r < .78 ? 'rgba(255,253,245,.24)' : r < .93 ? 'rgba(80,72,62,.08)' : 'rgba(170,130,85,.12)'; g.fillRect(R() * w, R() * h, 1 + R(), 1 + R()); }
+  g.strokeStyle = 'rgba(120,104,78,.2)'; g.lineWidth = 1.2;
+  for (let y = 0; y <= 6.01; y += 0.6) { g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(w, Y(y)); g.stroke(); }
+  for (let r = 0; r < 10; r++) for (let x = (r % 2) * 0.6; x < 9; x += 1.2) { g.beginPath(); g.moveTo(X(x), Y(r * 0.6)); g.lineTo(X(x), Y(r * 0.6 + 0.6)); g.stroke(); }
+  const winDraw = (x, y, ww, hh, n) => {
+    g.fillStyle = '#383b3f'; g.fillRect(x - 4, y - 4, ww + 8, hh + 8);
+    const gr = g.createLinearGradient(x, y, x + ww * .5, y + hh); gr.addColorStop(0, '#d6dce0'); gr.addColorStop(.45, '#a0aab2'); gr.addColorStop(1, '#78838c'); g.fillStyle = gr; g.fillRect(x, y, ww, hh);
+    const cw = ww / n;
+    for (let k = 0; k < n; k++) if (R() < .6) { g.fillStyle = `rgba(236,232,222,${(.3 + R() * .35).toFixed(2)})`; g.fillRect(x + k * cw + cw * (.05 + R() * .2), y + 3, cw * (.35 + R() * .45), hh - 6); }
+    g.fillStyle = '#383b3f'; for (let k = 1; k < n; k++) g.fillRect(x + k * cw - 2.5, y, 5, hh);
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + ww * .3, y); g.lineTo(x, y + hh * .55); g.fill();
+  };
+  const WINS = [[[2.0, 3.9, 2], [4.8, 5.8, 1], [6.8, 8.6, 2]], [[2.2, 3.3, 1], [4.3, 6.2, 2], [7.3, 8.5, 1]]];
+  for (let f = 0; f < 2; f++) {
+    const b0 = f * 3 + 1.0, b1 = f * 3 + 3.0, x0 = 1.4, x1 = 9;
+    g.fillStyle = '#5c5f63'; g.fillRect(X(x0), Y(b1), X(x1 - x0), (b1 - b0) * P);
+    for (let x = x0; x < x1 - 0.01; x += 1.2) for (const [p0, p1] of [[b0, b0 + 0.66], [b0 + 0.66, b1]]) { g.fillStyle = R() < .5 ? `rgba(255,255,255,${(R() * .06).toFixed(3)})` : `rgba(0,0,0,${(R() * .08).toFixed(3)})`; g.fillRect(X(x), Y(p1), 1.2 * P, (p1 - p0) * P); }
+    g.strokeStyle = 'rgba(30,31,34,.45)'; g.lineWidth = 1.5;
+    for (let x = x0; x <= x1 + 0.01; x += 1.2) { g.beginPath(); g.moveTo(X(x), Y(b1)); g.lineTo(X(x), Y(b0)); g.stroke(); }
+    g.beginPath(); g.moveTo(X(x0), Y(b0 + 0.66)); g.lineTo(X(x1), Y(b0 + 0.66)); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(X(x0), Y(b1) , X(x1 - x0), 2);
+    for (const [a, c, n] of WINS[f]) winDraw(X(a), Y(b0 + 1.92), X(c - a), 1.2 * P, n);
+  }
+});
+facade2.repeat.set(1 / 3, 1 / 2);
 const shot = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#8d8f8a'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 9000; i++) { const v = Math.random(); g.fillStyle = `rgba(${v < .5 ? '40,40,38' : '200,200,195'},${.05 + Math.random() * .08})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); }
@@ -457,7 +487,7 @@ function buildMass(list, wallMat, roofMat, parapet) {
   const w = new THREE.Mesh(gb.geo(), wallMat); w.castShadow = w.receiveShadow = true; scene.add(w);
   for (const rg of roofs) { const r = new THREE.Mesh(rg, roofMat); r.castShadow = r.receiveShadow = true; scene.add(r); }
 }
-buildMass(S.buildings, new THREE.MeshLambertMaterial({map: facade}), snowy(new THREE.MeshLambertMaterial({color: 0x8f8a82})), 1.0);
+buildMass(S.buildings, new THREE.MeshLambertMaterial({map: facade2, emissiveMap: facade2, emissive: 0xffffff, emissiveIntensity: 0.2}), snowy(new THREE.MeshLambertMaterial({color: 0x8f8a82})), 1.0);
 buildMass(S.neighbors, new THREE.MeshLambertMaterial({map: facade, color: 0xc9c4bb}), snowy(new THREE.MeshLambertMaterial({color: 0x86827b})), 0.6);
 
 // ------------------------------------------------------------------ walls & fences
