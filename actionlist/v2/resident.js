@@ -31,14 +31,17 @@
     html body header h1{font-size:19px;line-height:1.3;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
     html body header .sub{font-size:11.5px;letter-spacing:.02em;line-height:1.5;margin-top:4px}
     html body header .sub::before{font-size:9.5px;letter-spacing:.32em;margin:0 0 4px}
-    html body header .hbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;width:100%}
-    html body header .hbtns button{width:100%;justify-content:center;text-align:center;padding:9px 4px;font-size:13px;min-height:40px;white-space:nowrap}
+    html body header .hbtns{display:flex;flex-wrap:nowrap;gap:8px;width:100%}
+    html body header .hbtns>*{flex:1 1 0;min-width:0;width:auto;justify-content:center;text-align:center;padding:9px 4px;font-size:13px;min-height:40px;white-space:nowrap}
+    html body header .hbtns>#xlsxBtn{flex-grow:1.5}
+    html body header .hbtns a.cafe{gap:5px}
     html body .bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
     html body .bar input{grid-column:1/-1}
     html body .bar input,html body .bar select{min-width:0;width:100%}
     html body .bar select{font-size:12.5px;padding:9px 4px 9px 8px;text-overflow:ellipsis}
     html body main,html body header{overflow-x:clip}
   }
+  @media (max-width:430px){html body header a.cafe .nv{display:none}}
   .rgate{text-align:center}.rgate h2{margin:6px 0 4px;font-size:20px}
   .rsign{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
   @media (max-width:560px){.rsign{grid-template-columns:1fr}}
