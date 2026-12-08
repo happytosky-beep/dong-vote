@@ -1,6 +1,7 @@
 /**
  * 이문아이파크자이 3단지 입대의 액션리스트 v2 — 구글 시트 저장소 (Apps Script)
  * 액션리스트(items) + 입주민 의견함(opinions)
+ *  · 3D 조경 페이지(landscape3d)의 「의견·버그」도 의견함에 「3D 조경」 분류로 들어와요 (입대의만 봄)
  *
  * [처음 설치]
  * 1) 구글 시트를 새로 만들고 [확장 프로그램 → Apps Script]에 이 코드를 통째로 붙여넣기
@@ -54,7 +55,8 @@ function fromORow_(r) {
   const o = {}; OCOLS.forEach((k, i) => o[k] = r[i]);
   o.no = Number(o.no) || 0; o.likes = Number(o.likes) || 0;
   delete o.likedBy; delete o.authorKey; o._id = String(o.id);
-  o.title = maskDH_(o.title); o.body = maskDH_(o.body); o.dong = ''; o.author = str_(o.author);
+  const mk = o.source === CAT3D ? maskHo_ : maskDH_;   // 3D 조경 의견은 위치를 말하는 '○○동'은 남기고 호수·전화번호만 가림
+  o.title = mk(o.title); o.body = mk(o.body); o.dong = ''; o.author = str_(o.author);
   return o;
 }
 function rows_(s) { const v = s.getDataRange().getValues(); return v.length < 2 ? [] : v.slice(1).filter(r => r[0]); }
@@ -110,7 +112,8 @@ function data_(b) {
   const items = rows_(sheet_(ITEMS, COLS)).map(fromRow_).filter(i => isNextAg_(i, hd))
     .map(i => ({ id: i.id, _id: i._id, no: i.no, cat: i.cat, title: i.title, resolve: i.resolve, status: i.status, priority: i.priority,
       due: i.due, agenda: true, meeting: i.meeting, agendaOrder: i.agendaOrder }));
-  return json_({ ok: true, role: 'resident', items: items, opinions: rows_(sheet_(OPS, OCOLS)).map(fromORow_), minutes: publicMinutes_(), at: new Date().toISOString() });
+  const ops = rows_(sheet_(OPS, OCOLS)).map(fromORow_).filter(o => o.source !== CAT3D);   // 3D 조경 의견은 입대의만
+  return json_({ ok: true, role: 'resident', items: items, opinions: ops, minutes: publicMinutes_(), at: new Date().toISOString() });
 }
 
 function kakaoReply_(text) {
@@ -492,6 +495,8 @@ function doPost(e) {
     if (b.userRequest) return kakao_(e, b, now);
     // ---- 입주민 로그인·인증 신청 ----
     if (b.action === 'data') return data_(b);
+    // ---- 🌳 3D 조경 페이지의 의견·버그 (로그인 없이) ----
+    if (b.action === 'voc3d_add') return voc3d_(b, now);
     if (/^res_(login|me|apply|leave|alias)$/.test(str_(b.action))) { try { return resident_(b, now); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
     // ---- 입주민 (비밀번호 없음) ----
     if (b.action === 'opinion_add') {
@@ -561,8 +566,9 @@ function doPost(e) {
     }
     if (b.action === 'opinion_promote') {
       const no = maxNo_(si.getDataRange().getValues()) + 1;
-      const it = { id: 'i' + Date.now(), no: no, cat: cur.cat || '기타', title: cur.title, contacts: [], quick: '', resolve: '',
-        owner: '', proposer: '입주민 의견 💬' + cur.no + (cur.dong ? ' (' + cur.dong + ')' : ''), priority: '보통', status: '미착수',
+      const is3d = str_(cur.source) === CAT3D;
+      const it = { id: 'i' + Date.now(), no: no, cat: is3d ? '조경·외부공간' : (cur.cat || '기타'), title: cur.title, contacts: [], quick: '', resolve: '',
+        owner: '', proposer: (is3d ? '3D 조경 의견 💬' : '입주민 의견 💬') + cur.no + (cur.dong ? ' (' + cur.dong + ')' : ''), priority: '보통', status: '미착수',
         letter: false, agenda: false, due: '', note: '입주민 의견 원문: ' + cur.body, updatedAt: now };
       si.appendRow(toRow_(it));
       cur.status = '액션리스트 등록'; cur.linkedNo = String(no); cur.updatedAt = now;
@@ -571,6 +577,55 @@ function doPost(e) {
     }
     return json_({ ok: false, error: '알 수 없는 작업' });
   } finally { lock.releaseLock(); }
+}
+
+// =====================================================================
+// 🌳 3D 조경 페이지(landscape3d)의 「의견·버그」 → 의견함에 「3D 조경」 분류로 접수
+//  · 로그인 없이 보낼 수 있어서 입주민 화면에는 보이지 않고 입대의(편집 비밀번호·동대표·관리사무소)만 봐요
+//  · 날짜·위치·보기 방식은 숫자·정해진 값만 받아 서버에서 글로 만들고, 그 자리를 여는 3D 주소를 붙여요
+//  · 한 기기 1분에 1건, 단지 전체 1시간에 30건까지
+// =====================================================================
+const CAT3D = '3D 조경', CTX3D = '— 3D 화면 정보 —';
+const LAND3D_URL = 'https://happytosky-beep.github.io/dong-vote/landscape3d/';
+const KINDS3D = ['버그', '수정 요청', '아이디어'], VIEWS3D = { fly: '하늘에서', walk: '걷기', air: '비행기' };
+function maskHo_(s) {
+  return str_(s)
+    .replace(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/g, '[전화번호]')
+    .replace(/\d{2,4}\s*동\s*\d{1,4}\s*호/g, '○○○동 ○○○호')
+    .replace(/\d{2,4}\s*호(?![선])/g, '○○○호')
+    .replace(/\b\d{3}\s*-\s*\d{3,4}\b/g, '○○○-○○○');
+}
+function num3d_(v, lo, hi) { const n = Number(v); return v === '' || v === null || !isFinite(n) ? null : Math.round(Math.max(lo, Math.min(hi, n)) * 10) / 10; }
+function voc3d_(b, now) {
+  const text = maskHo_(str_(b.text).replace(/\r/g, '').trim().slice(0, 1500));
+  if (text.length < 5) return json_({ ok: false, error: '내용을 다섯 글자 이상 적어 주세요' });
+  const kind = KINDS3D.indexOf(str_(b.kind)) >= 0 ? str_(b.kind) : '의견';
+  const cache = CacheService.getScriptCache(), cid = str_(b.cid).slice(0, 40), hk = 'v3h_' + Math.floor(Date.now() / 3600000);
+  if (cid && cache.get('v3_' + cid)) return json_({ ok: false, error: '잠시 후 다시 보내 주세요 (1분 간격)' });
+  const hn = Number(cache.get(hk) || 0);
+  if (hn >= 30) return json_({ ok: false, error: '지금은 의견이 몰려 있어요. 한 시간쯤 뒤에 다시 보내 주세요' });
+  const c = b.ctx || {};
+  const x = num3d_(c.x, -300, 800), z = num3d_(c.z, -300, 600);
+  const mo = Number(c.m), da = Number(c.d), dok = mo >= 1 && mo <= 12 && da >= 1 && da <= 31 && mo % 1 === 0 && da % 1 === 0;
+  const view = VIEWS3D.hasOwnProperty(str_(c.view)) ? str_(c.view) : '';
+  const one = (v, n) => maskHo_(str_(v).replace(/\s+/g, ' ').trim().slice(0, n));
+  const place = one(c.place, 60), br = one(c.browser, 120), xz = x !== null && z !== null;
+  const L = [CTX3D];
+  if (dok) L.push('날짜: ' + mo + '월 ' + da + '일');
+  if (place || xz) L.push('위치: ' + (place || '-') + (xz ? ' (' + (c.picked ? '찍은 곳' : '보던 곳') + ' x=' + x + ', z=' + z + ')' : ''));
+  if (view) L.push('보기: ' + VIEWS3D[view]);
+  L.push('경계 띠 제안 식재: ' + (c.prop === false ? '꺼짐' : '켜짐'));
+  if (br) L.push('화면·브라우저: ' + br);
+  if (xz) L.push('3D에서 보기: ' + LAND3D_URL + '?at=' + x + ',' + z + (dok ? '&d=' + mo + '-' + da : '') + (view ? '&v=' + view : '') + (c.prop === false ? '&prop=0' : ''));
+  const au = isResident_(b.token) ? opAuthor_(b) : { key: '', alias: '' };
+  opHeader_();
+  const s = sheet_(OPS, OCOLS), no = maxNo_(s.getDataRange().getValues()) + 1;
+  s.appendRow(toORow_({ id: 'o' + Date.now(), no: no, cat: CAT3D, title: ('[' + kind + '] ' + text.split('\n')[0]).slice(0, 80),
+    body: text + '\n\n' + L.join('\n'), dong: '', relNo: '', status: '접수', reply: '', linkedNo: '', likes: 0, likedBy: '',
+    createdAt: now, updatedAt: now, source: CAT3D, author: au.alias, authorKey: au.key }));
+  if (cid) cache.put('v3_' + cid, '1', 60);
+  cache.put(hk, String(hn + 1), 3700);
+  return json_({ ok: true, no: no });
 }
 
 const SEED = [];   // 데이터는 구글 시트에만 보관 (공개 저장소에 사본을 두지 않음)

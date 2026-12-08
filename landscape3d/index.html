@@ -142,9 +142,8 @@ button.pri,a.pri{background:var(--acc);color:var(--accink);border-color:transpar
 .fbi{display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--mute)}
 .fbi input{width:16px;height:16px;margin:0;accent-color:var(--acc)}
 .fbb{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end}
-.fbb a{display:inline-flex;align-items:center;text-decoration:none;border-radius:999px;padding:7px 14px;font-size:13.5px;min-height:36px;border:1px solid transparent}
-.fbb a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #fbOk{font-size:12.5px;color:var(--acc);font-weight:600;margin:8px 0 0;text-align:right}
+#fbOk.err{color:light-dark(#b3261e,#ff8a80)}
 #fbOk:empty{display:none}
 #fb .fine{font-size:12px;color:var(--mute);margin:8px 0 0}
 dialog .feat li b{font-weight:600}
@@ -224,7 +223,7 @@ dialog .feat li b{font-weight:600}
   <li><b>걷기와 비행기</b>: 사람 눈높이로 걷거나, 비행기처럼 단지 위를 날아요. − + 버튼으로 속도를 바꿔요.</li>
   <li><b>가 보기와 미니맵</b>: 경계 띠 구간(A·B·C·E·G), 304동 4층 창, 동쪽 입구로 바로 가요. 미니맵을 누르면 그 자리로 가요.</li>
   <li><b>경계 띠 제안 식재</b>: 제안한 식물을 켜고 꺼서 지금 모습과 비교해요.</li>
-  <li><b>의견·버그</b>: 3D 화면에서 위치를 찍어 이상한 곳이나 고칠 점을 남겨요. 날짜와 위치가 함께 적혀요.</li>
+  <li><b>의견·버그</b>: 3D 화면에서 위치를 찍어 이상한 곳이나 고칠 점을 남겨요. 날짜와 위치가 함께 적히고, <span id="aboutFb">단지 액션리스트 의견함에 「3D 조경」으로 접수돼 입대의가 확인해요.</span></li>
  </ul>
  <p style="margin-top:8px"><button type="button" id="tourB2">사용법 안내 다시 보기</button></p>
  <h3>도면에서 가져온 것</h3>
@@ -261,9 +260,9 @@ dialog .feat li b{font-weight:600}
  <textarea id="fbT" rows="5" maxlength="2000" placeholder="예: 1월인데 B구간 흰말채 줄기가 초록색으로 보여요"></textarea>
  <div class="fbw"><div><b>함께 적히는 정보</b><br><span id="fbW"></span></div><button type="button" id="fbP">3D에서 위치 찍기</button></div>
  <label class="fbi"><input type="checkbox" id="fbI" checked>화면 크기와 브라우저 이름 넣기 (버그 확인용)</label>
- <div class="fbb"><button type="button" id="fbX">닫기</button><button type="button" id="fbC">내용 복사</button><a id="fbG" class="pri" href="#" target="_blank" rel="noopener">GitHub 이슈로 보내기</a></div>
+ <div class="fbb"><button type="button" id="fbX">닫기</button><button type="button" id="fbC">내용 복사</button><button type="button" id="fbS" class="pri">입대의에 보내기</button></div>
  <p id="fbOk" role="status"></p>
- <p class="fine">GitHub 이슈는 누구나 볼 수 있게 공개되고, 올리려면 GitHub 계정이 있어야 해요. 이름, 동·호수, 연락처는 적지 마세요. 계정이 없으면 '내용 복사'를 눌러 링크를 보내 준 분께 카카오톡이나 문자로 보내 주세요.</p>
+ <p class="fine">보낸 글은 단지 액션리스트 의견함에 「3D 조경」으로 접수되고, 입대의만 봐요. 로그인은 필요 없어요. 이름, 연락처, 호수는 적지 마세요 (적어도 가려져요).<span id="fbA"></span> 보내기가 안 되면 '내용 복사'를 눌러 카카오톡이나 문자로 보내 주세요.</p>
 </dialog>
 <script type="module">
 import * as THREE from 'three';
@@ -1377,6 +1376,7 @@ const cmReady = (async () => {
     } catch (e) { CMA = null; }
   }
   cmState = CM ? 'on' : 'none';
+  if (CMA) $('aboutFb').textContent = '남긴 의견은 핀으로 보여요.';
 })();
 
 // ------------------------------------------------------------------ pick bar, canvas clicks
@@ -1420,9 +1420,17 @@ document.addEventListener('click', e => {
   const name = uiName(el); compose(`화면 요소 「${name}」 · ${dateTxt(day)} · ${viewTxt()}`, {x: e.pageX, y: e.pageY}, name);
 }, true);
 
-// ------------------------------------------------------------------ feedback without the claude.ai shell (GitHub issue / copy)
-const REPO = 'https://github.com/happytosky-beep/dong-vote';
-let fbSpot = null;
+// ------------------------------------------------------------------ feedback without the claude.ai shell (액션리스트 v2 의견함 / copy)
+// 단지 액션리스트 v2 저장소(구글 Apps Script). voc3d_add 는 로그인 없이 받아 의견함에 「3D 조경」 분류로 넣고, 입대의만 봐요.
+const VOC_API = 'https://script.google.com/macros/s/AKfycbwZ0ceSkvK3RrCOUdrbGldnEnzP5dy3OQiWlWnuGr8QBusPNnm66nyS7aPnsV18KCT8/exec';
+const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+function vocCid() {   // 액션리스트와 같은 기기 표시 (1분에 1건 제한용)
+  let c = lsGet('ipdae_cid');
+  if (!c) { c = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem('ipdae_cid', c); } catch (e) {} }
+  return c;
+}
+function vocAlias() { try { const m = JSON.parse(lsGet('ipdae_res_me') || 'null'); return lsGet('ipdae_res_token') && m && m.alias ? String(m.alias) : ''; } catch (e) { return ''; } }
+let fbSpot = null, fbBusy = false;
 function browserTxt() {
   const u = navigator.userAgent, m = (re, n) => { const r = re.exec(u); return r ? n + ' ' + r[1] : null; };
   const b = (/KAKAOTALK/i.test(u) ? '카카오톡 브라우저' : null) || m(/SamsungBrowser\/(\d+)/, '삼성 인터넷') || m(/NAVER\(inapp[^)]*\)|Whale\/(\d+)/, '네이버 웨일') || m(/Edg\/(\d+)/, 'Edge') || m(/Firefox\/(\d+)/, 'Firefox') || m(/Chrome\/(\d+)/, 'Chrome') || m(/Version\/(\d+)[\d.]* .*Safari/, 'Safari') || '브라우저 알 수 없음';
@@ -1441,24 +1449,45 @@ function fbUpdate() {
   const txt = $('fbT').value.trim(), ctx = fbCtx();
   $('fbW').textContent = ctx.slice(0, 3).map(c => c[1]).join(' · ');
   $('fbP').textContent = fbSpot ? '위치 다시 찍기' : '3D에서 위치 찍기';
-  const title = `[3D 조경] ${fbKind()}: ${txt.split('\n')[0].slice(0, 50) || '(내용을 적어 주세요)'}`;
-  const body = `**내용**\n${txt}\n\n**상황**\n${ctx.map(([a, b]) => `- ${a}: ${b}`).join('\n')}\n\n_3D 조경 페이지의 의견·버그 버튼으로 썼어요._`;
-  $('fbG').href = `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
-function openFb() { fbUpdate(); $('fbOk').textContent = ''; const d = $('fb'); if (!d.open) d.showModal(); $('fbT').focus(); }
+function fbSay(t, err) { $('fbOk').textContent = t; $('fbOk').classList.toggle('err', !!err); }
+function openFb() {
+  fbUpdate(); fbSay('');
+  const a = vocAlias(); $('fbA').textContent = a ? ` 액션리스트에 로그인한 기기라 닉네임 「${a}」이 함께 적혀요.` : '';
+  const d = $('fb'); if (!d.open) d.showModal(); $('fbT').focus();
+}
+function fbData() {   // 서버는 숫자와 정해진 값만 받아 글로 만들어요
+  const h = fbSpot, [x, z] = lookAt(), [m, d] = md(day);
+  return {x: +f1(h ? h.v.x : x), z: +f1(h ? h.v.z : z), picked: !!h, place: h ? h.place : nearLabel(x, z), m, d, view: mode, prop: propOn, browser: $('fbI').checked ? browserTxt() : ''};
+}
 $('fb').addEventListener('input', fbUpdate);
 $('fbI').addEventListener('change', fbUpdate);
 $('fbX').addEventListener('click', () => $('fb').close());
 $('fbP').addEventListener('click', () => { $('fb').close(); startPick('fb'); });
-const needText = () => { if ($('fbT').value.trim()) return false; $('fbOk').textContent = '내용을 먼저 적어 주세요.'; $('fbT').focus(); return true; };
-$('fbG').addEventListener('click', e => { if (needText()) { e.preventDefault(); return; } fbUpdate(); $('fbOk').textContent = '새 창에 GitHub 이슈 쓰기 화면이 열렸어요. 「Create」를 눌러야 올라가요.'; });
+const needText = () => { const n = $('fbT').value.trim().length; if (n >= 5) return false; fbSay(n ? '조금만 더 자세히 적어 주세요 (다섯 글자 이상).' : '내용을 먼저 적어 주세요.', true); $('fbT').focus(); return true; };
+$('fbS').addEventListener('click', async () => {
+  if (fbBusy || needText()) return;
+  const btn = $('fbS'); fbBusy = true; btn.disabled = true; btn.textContent = '보내는 중…'; fbSay('');
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const tok = lsGet('ipdae_res_token');
+    const r = await fetch(VOC_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, signal: ctl.signal,
+      body: JSON.stringify({action: 'voc3d_add', kind: fbKind(), text: $('fbT').value.trim(), ctx: fbData(), cid: vocCid(), ...(tok ? {token: tok} : {})})});
+    const j = await r.json();
+    if (!j.ok) throw Object.assign(new Error(/비밀번호|알 수 없는 작업/.test(j.error || '') ? '의견함이 아직 3D 의견을 받을 준비가 안 됐어요' : j.error || ''), {server: true});   // 새 스크립트 배포 전
+    $('fbT').value = ''; fbSpot = null; fbUpdate();
+    fbSay(`보냈어요 (의견함 💬${j.no}). 입대의가 확인할게요. 고마워요!`);
+  } catch (e) {
+    fbSay((e.server && e.message ? e.message + '.' : e.name === 'AbortError' ? '응답이 너무 늦어요.' : '보내지 못했어요.') + " 다시 눌러 보거나 '내용 복사'로 보내 주세요.", true);
+  } finally { clearTimeout(to); fbBusy = false; btn.disabled = false; btn.textContent = '입대의에 보내기'; }
+});
 $('fbC').addEventListener('click', async () => {
   if (needText()) return;
   const s = `[3D 조경 ${fbKind()}]\n${$('fbT').value.trim()}\n\n${fbCtx().map(([a, b]) => `${a}: ${b}`).join('\n')}`;
   let ok = false;
   try { await navigator.clipboard.writeText(s); ok = true; } catch (e) {}
   if (!ok) { const ta = document.createElement('textarea'); ta.value = s; ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; $('fb').appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); }
-  $('fbOk').textContent = ok ? '복사했어요. 링크를 보내 준 분께 카카오톡이나 문자로 붙여 넣어 보내 주세요.' : '복사하지 못했어요. 내용을 길게 눌러 직접 복사해 주세요.';
+  fbSay(ok ? '복사했어요. 링크를 보내 준 분께 카카오톡이나 문자로 붙여 넣어 보내 주세요.' : '복사하지 못했어요. 내용을 길게 눌러 직접 복사해 주세요.', !ok);
 });
 $('fbB').addEventListener('click', async () => {
   if (cmState === 'pending') { showHint('의견 기능을 준비하고 있어요…', 2000); await Promise.race([cmReady, new Promise(r => setTimeout(r, 4000))]); }
@@ -1466,6 +1495,27 @@ $('fbB').addEventListener('click', async () => {
   if (CM) { try { const r = await CM.openComposer({element: cv}); if (!r || !r.opened) showHint('한 번 더 누르면 의견 창이 열려요.', 2500); } catch (e) { cmFail(e); } return; }
   openFb();
 });
+
+// ------------------------------------------------------------------ ?at=x,z&d=월-일&v=fly|walk|air&prop=0 : 의견함의 「3D에서 이 자리 보기」
+const UQ = new URLSearchParams(location.search), AT = /^(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(UQ.get('at') || '');
+function openAt() {
+  const x = Math.max(-300, Math.min(800, +AT[1])), z = Math.max(-300, Math.min(600, +AT[2]));
+  const q = /^(\d{1,2})-(\d{1,2})$/.exec(UQ.get('d') || ''), mo = q ? +q[1] : 0, da = q ? +q[2] : 0;
+  setPlay(false);
+  if (mo >= 1 && mo <= 12 && da >= 1) setDay(D(mo, Math.min(da, ML[(mo + 9) % 12])));
+  if (UQ.get('prop') === '0') setProp(false);
+  const v = UQ.get('v'); if (v === 'walk' || v === 'air') setMode(v);
+  const red = new THREE.MeshBasicMaterial({color: 0xe5484d}), pin = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.4, 20), red); head.rotation.x = Math.PI; head.position.y = 15.7;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(1.5, 20, 10), red); cap.position.y = 17.4;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 14, 8), red); pole.position.y = 7;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.3, 32), red); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2;
+  let y = H(x, z); for (const e of BLD) if (pip(x, z, e.b.p)) y = Math.max(y, e.b.base + e.b.fl * 3);   // 건물 위를 찍었으면 지붕에
+  pin.add(head, cap, pole, ring); pin.position.set(x, y, z); if (v === 'walk') pin.scale.setScalar(0.3); scene.add(pin);
+  goSpot({x, z});
+  if (mode === 'fly' && tween) { const d = tween.p1.clone().sub(tween.q1); d.y = 0; d.setLength(70); tween.p1 = tween.q1.clone().add(d).add(new THREE.Vector3(0, 55, 0)); }   // 핀 전체가 보이게 조금 멀리서
+  showHint(`의견이 가리킨 자리예요${q ? ' · ' + dateTxt(day) : ''}. 빨간 핀이 그 위치예요.`, 9000);
+}
 
 // ------------------------------------------------------------------ guided tour
 const TKEY = 'land3d_tour_v1';
@@ -1480,7 +1530,7 @@ const TOUR = [
   {s: '.grp[aria-label="가 보기"]', t: '가 보기', d: '경계 띠 구간 A·B·C·E·G, 304동 4층 창, 동쪽 입구로 바로 가요. 구간을 고르면 식재와 계절 설명 카드가 떠요.'},
   {s: '#propB', t: '경계 띠 제안 식재', d: '남쪽 경계 띠에 제안한 식물을 켜고 꺼요. 끄면 지금 모습과 비교할 수 있어요.'},
   {s: '#miniw', t: '미니맵과 확대·축소', d: '단지 전체 지도예요. 누르면 그 자리로 가고, 빨간 화살표가 지금 보는 방향이에요. 옆의 + − 버튼으로 확대·축소해요.', pad: 46},
-  {s: '#fbB', t: '의견·버그 남기기', d: () => CMA ? '누른 뒤 3D 화면에서 위치를 찍으면 그 자리에 의견을 남겨요. 날짜와 위치가 함께 적히고, 남긴 의견은 핀으로 보여요.' : '이상하게 보이는 곳이나 고쳤으면 하는 점을 남겨요. 3D 화면에서 위치를 찍으면 날짜와 위치가 함께 적혀요.'},
+  {s: '#fbB', t: '의견·버그 남기기', d: () => CMA ? '누른 뒤 3D 화면에서 위치를 찍으면 그 자리에 의견을 남겨요. 날짜와 위치가 함께 적히고, 남긴 의견은 핀으로 보여요.' : '이상하게 보이는 곳이나 고쳤으면 하는 점을 남겨요. 3D 화면에서 위치를 찍으면 날짜와 위치가 함께 적히고, 단지 액션리스트 의견함에 「3D 조경」으로 접수돼 입대의가 확인해요.'},
   {s: '#tourB', t: '안내 다시 보기', d: '이 안내는 ‘사용법’으로 언제든 다시 볼 수 있어요. 기능 목록과, 도면에서 가져온 것·어림한 것은 위쪽 ‘기능과 만든 방법’에 있어요.'}
 ];
 let tourOn = false, tourI = 0;
@@ -1538,7 +1588,7 @@ setProp(true); applyDay(day); updateTheme(true);
 window.__setDay = t => { setPlay(false); setDay(t); };
 window.__D = D; window.__perf = () => { const t0 = performance.now(); for (let i = 0; i < 10; i++) applyDay(100 + i); return (performance.now() - t0) / 10; };
 bump(100);
-requestAnimationFrame(t => { last = t; $('load').style.display = 'none'; resize(); let seen = null; try { seen = localStorage.getItem(TKEY); } catch (e) {} if (seen !== '1' && !/notour/.test(location.search + location.hash)) setTimeout(tourStart, 700); else showHint('아래 시간 막대를 끌거나 ▶를 누르면 3월부터 이듬해 2월까지 1년이 흘러요.', 7000); requestAnimationFrame(step); });
+requestAnimationFrame(t => { last = t; $('load').style.display = 'none'; resize(); let seen = null; try { seen = localStorage.getItem(TKEY); } catch (e) {} if (AT) openAt(); else if (seen !== '1' && !/notour/.test(location.search + location.hash)) setTimeout(tourStart, 700); else showHint('아래 시간 막대를 끌거나 ▶를 누르면 3월부터 이듬해 2월까지 1년이 흘러요.', 7000); requestAnimationFrame(step); });
 window.__ready = true;
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(!window.__ready&&l&&l.style.display!=='none'){l.firstElementChild.textContent='3D 화면 도구를 아직 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 보세요.';}},25000);</script>

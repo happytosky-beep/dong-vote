@@ -100,6 +100,9 @@ button.danger{color:var(--hi);border-color:var(--hi)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .foot{display:flex;gap:8px;justify-content:space-between;margin-top:16px}
 .empty{text-align:center;color:var(--sub);padding:30px}
+.chip.c3d{border-color:#5f9a6b}
+a.go3d{display:inline-block;margin-top:4px;font-weight:600;color:#6fbf7f}
+.light a.go3d{color:#2f7a3e}
 #copyArea{width:100%;min-height:300px}
 @media (max-width:520px){.kpis{grid-template-columns:repeat(5,1fr);gap:5px}.kpi b{font-size:18px}.kpi span{font-size:11px}}
 </style>
@@ -213,6 +216,8 @@ apply(l);document.addEventListener("DOMContentLoaded",function(){apply(document.
 const API="https://script.google.com/macros/s/AKfycbwZ0ceSkvK3RrCOUdrbGldnEnzP5dy3OQiWlWnuGr8QBusPNnm66nyS7aPnsV18KCT8/exec"; // 구글 Apps Script 웹 앱 URL
 const VOC_URL=""; // VOC 등록소 주소 (있으면)
 const LIKE_TH=10; // 공감 이 수 이상이면 안건 후보
+const CAT3D="3D 조경"; // 3D 조경 페이지(landscape3d)의 「의견·버그」로 들어온 의견 (입대의만 봄)
+const LAND3D="https://happytosky-beep.github.io/dong-vote/landscape3d/";
 const OST=["접수","검토중","액션리스트 등록","안건 상정","반영 완료","반영 불가"];
 const CATS=["입대의 운영·계약","용역관리(청소·경비)","커뮤니티센터","주차·출입","보안시설(CCTV·도어)","조경·외부공간","하자·누수","대외 민원·협의"];
 const STATUS=["미착수","진행중","회신대기","완료","보류"];
@@ -242,8 +247,11 @@ function kpis(){
   const defs=[["","전체",items.length],["미착수","미착수",n("미착수")],["진행중","진행중",n("진행중")],["회신대기","회신대기",n("회신대기")],["완료","완료",n("완료")]];
   $("#kpis").innerHTML=defs.map(([k,l,v])=>`<div class="kpi ${stF===k?"on":""}" data-s="${k}"><b>${v}</b><span>${l}</span></div>`).join("");
   $("#kpis").querySelectorAll(".kpi").forEach(e=>e.onclick=()=>{stF=e.dataset.s;render();});
-  const cats=[...new Set([...CATS,...items.map(i=>i.cat).filter(Boolean)])];
-  $("#chips").innerHTML=[`<button class="chip ${catF?"":"on"}" data-c="">전체</button>`,...cats.map(c=>`<button class="chip ${catF===c?"on":""}" data-c="${esc(c)}">${esc(c)} ${items.filter(i=>i.cat===c&&i.status!=="완료").length}</button>`)].join("");
+  const opV=view==="opinions";
+  const cats=opV?[...new Set([...(opinions.some(o=>o.cat===CAT3D)?[CAT3D]:[]),...CATS,...opinions.map(o=>o.cat).filter(Boolean)])].filter(c=>opinions.some(o=>o.cat===c))
+    :[...new Set([...CATS,...items.map(i=>i.cat).filter(Boolean)])];
+  const openN=c=>opV?opinions.filter(o=>o.cat===c&&opOpen(o)).length:items.filter(i=>i.cat===c&&i.status!=="완료").length;
+  $("#chips").innerHTML=[`<button class="chip ${catF?"":"on"}" data-c="">전체</button>`,...cats.map(c=>`<button class="chip ${catF===c?"on":""}${c===CAT3D?" c3d":""}" data-c="${esc(c)}">${c===CAT3D?"🌳 ":""}${esc(c)} ${openN(c)}</button>`)].join("");
   $("#chips").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{catF=e.dataset.c;render();});
 }
 
@@ -394,7 +402,7 @@ $("#copyBtn").onclick=async()=>{
 };
 $("#copyClose").onclick=()=>$("#copyM").classList.remove("on");
 
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));b.classList.add("on");view=b.dataset.v;render();});
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));b.classList.add("on");if((view==="opinions")!==(b.dataset.v==="opinions"))catF="";view=b.dataset.v;render();});
 ["q","pf","lf","mf"].forEach(id=>$("#"+id).addEventListener("input",render));
 
 render();
@@ -409,6 +417,12 @@ function updateChrome(){
   const fab=$("#addBtn");
   if(!API){fab.style.display="none";}else{fab.style.display="";fab.textContent=(view==="opinions"||!isAdmin())?"💬 의견 내기":"＋ 항목 추가";}
   $("#pinBtn").textContent=isAdmin()?"🔑 편집 모드 켜짐":"🔑 입대의 편집 모드";
+}
+function opOpen(o){return o.status==="접수"||o.status==="검토중";}
+// 의견 본문: 3D 조경 의견의 「3D에서 보기」 주소만 링크로 바꿈
+function opBody(o){
+  const t=esc(o.body);if(o.source!==CAT3D)return t;
+  return t.replace(/3D에서 보기: (https:\/\/happytosky-beep\.github\.io\/dong-vote\/landscape3d\/\?[\w.,=&;\-]+)/,(m,u)=>`<a class="go3d" href="${u}" target="_blank" rel="noopener">🌳 3D에서 이 자리 보기 ↗</a>`);
 }
 function opCand(){return opinions.filter(o=>(o.likes||0)>=LIKE_TH&&(o.status==="접수"||o.status==="검토중")).sort((a,b)=>b.likes-a.likes);}
 function opCandBox(){
@@ -426,9 +440,9 @@ function opCard(o){
   const dt=o.createdAt?new Date(o.createdAt):null;
   return `<div class="item" data-oid="${esc(o._id)}">
   <div class="ihead"><div class="ititle"><span class="no">💬${esc(o.no)}</span><span>${esc(o.title)}</span></div>
-  <div class="meta"><span class="tag st ost${si}">${esc(o.status)}</span>${o.cat?`<span class="tag">${esc(o.cat)}</span>`:""}${o.author?`<span class="tag">🙂 ${esc(o.author)}</span>`:""}${o.source&&o.source!=="웹"?`<span class="tag">${esc(o.source)}</span>`:""}${o.linkedNo?`<span class="tag agtag">→ 액션 #${esc(o.linkedNo)}</span>`:""}${o.reply?`<span class="tag">답변 있음</span>`:""}${dt&&!isNaN(dt)?`<span class="tag">${dt.getMonth()+1}/${dt.getDate()}</span>`:""}</div></div>
+  <div class="meta"><span class="tag st ost${si}">${esc(o.status)}</span>${o.cat?`<span class="tag">${esc(o.cat)}</span>`:""}${o.author?`<span class="tag">🙂 ${esc(o.author)}</span>`:""}${o.source&&o.source!=="웹"&&o.source!==o.cat?`<span class="tag">${esc(o.source)}</span>`:""}${o.linkedNo?`<span class="tag agtag">→ 액션 #${esc(o.linkedNo)}</span>`:""}${o.reply?`<span class="tag">답변 있음</span>`:""}${dt&&!isNaN(dt)?`<span class="tag">${dt.getMonth()+1}/${dt.getDate()}</span>`:""}</div></div>
   <div class="ibody">
-   <div class="row"><p>${esc(o.body)}</p></div>
+   <div class="row"><p>${opBody(o)}</p></div>
    ${o.relNo?`<div class="row"><h4>관련 액션</h4><p>#${esc(o.relNo)}</p></div>`:""}
    ${o.reply?`<div class="row resolve"><h4>입대의 답변</h4><p>${esc(o.reply)}</p></div>`:""}
    ${isAdmin()?`<div class="adm"><select class="oSt">${OST.map(x=>`<option ${x===o.status?"selected":""}>${x}</option>`).join("")}</select>
@@ -436,18 +450,18 @@ function opCard(o){
      <input class="oLn" placeholder="연결된 액션 번호" value="${esc(o.linkedNo||"")}">
      <div class="acts" style="margin-top:0"><button class="b pri oSave">저장</button>${o.linkedNo?"":`<button class="b oPro">액션리스트로 등록</button>`}<button class="b danger oDel">삭제</button></div></div>`:""}
   </div>
-  <div class="likebar"><button class="b like ${liked?"on":""}">👍 공감 ${o.likes||0}</button></div></div>`;
+  ${o.source===CAT3D?"":`<div class="likebar"><button class="b like ${liked?"on":""}">👍 공감 ${o.likes||0}</button></div>`}</div>`;
 }
 function renderOpinions(){
   const out=$("#out");
-  const intro=`<div class="intro"><b>💬 입주민 의견함</b><p>단지 개선 제안을 자유롭게 남겨주세요. 입대의가 검토해서 답변하고, 필요하면 액션리스트에 올립니다.</p><p>👍 공감이 ${LIKE_TH}개 이상 모이면 다음 입대의 안건 후보로 올라갑니다.</p>${VOC_URL?`<p>하자·고장 민원은 <a href="${esc(VOC_URL)}">VOC 등록소</a>로 접수해 주세요.</p>`:`<p>하자·고장 민원은 관리사무소로 접수해 주세요.</p>`}${API?`<button class="b pri" id="opNew">💬 의견 내기</button>`:`<p class="sub">의견함은 저장소 연결 후 열립니다.</p>`}</div>`;
+  const intro=`<div class="intro"><b>💬 입주민 의견함</b><p>단지 개선 제안을 자유롭게 남겨주세요. 입대의가 검토해서 답변하고, 필요하면 액션리스트에 올립니다.</p><p>👍 공감이 ${LIKE_TH}개 이상 모이면 다음 입대의 안건 후보로 올라갑니다.</p>${VOC_URL?`<p>하자·고장 민원은 <a href="${esc(VOC_URL)}">VOC 등록소</a>로 접수해 주세요.</p>`:`<p>하자·고장 민원은 관리사무소로 접수해 주세요.</p>`}${isAdmin()?`<p class="sub">🌳 <b>3D 조경</b> 분류는 <a class="go3d" href="${LAND3D}" target="_blank" rel="noopener">3D 조경 페이지</a>의 「의견·버그」로 들어온 글이에요. 로그인 없이 보낼 수 있어 입대의에게만 보여요. 「3D에서 이 자리 보기」를 누르면 그 날짜·위치로 열려요.</p>`:""}${API?`<button class="b pri" id="opNew">💬 의견 내기</button>`:`<p class="sub">의견함은 저장소 연결 후 열립니다.</p>`}</div>`;
   const list=opList();
   out.innerHTML=intro+(list.length?list.map(opCard).join(""):`<div class="empty">아직 등록된 의견이 없습니다.</div>`);
   const nb=$("#opNew");if(nb)nb.onclick=openOp;
   out.querySelectorAll("[data-oid]").forEach(el=>{
     const id=el.dataset.oid,o=opinions.find(x=>x._id===id);
     el.querySelector(".ihead").onclick=()=>el.classList.toggle("open");
-    el.querySelector(".like").onclick=async ev=>{
+    const lb=el.querySelector(".like");if(lb)lb.onclick=async ev=>{
       ev.stopPropagation();if(!API)return;
       const st=likedSet(),was=st.has(id);
       was?st.delete(id):st.add(id);saveLiked(st);o.likes=(o.likes||0)+(was?-1:1);renderOpinions();
