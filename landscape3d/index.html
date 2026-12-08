@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>이문아이파크자이 3단지 조경 3D 걷기</title>
-<meta name="claude:search" content="이문아이파크자이 3단지의 조경을 설계도면으로 세운 3D 모형이에요. 3월부터 이듬해 2월까지 시간 막대를 끌거나 재생하면 나무마다 새잎, 꽃, 열매, 단풍, 낙엽, 눈이 날짜에 맞춰 바뀌고, 봄·여름·가을·겨울 테마와 지금 볼거리를 보여 줘요. 하늘에서 돌려 보거나 걷기 모드로 남쪽 경계 띠(A·B·C·E·G 구간)를 걸을 수 있어요. 3D 워크스루, 계절 시뮬레이션, 조경 타임랩스라고도 해요.">
+<meta name="claude:search" content="이문아이파크자이 3단지의 조경을 설계도면으로 세운 3D 모형이에요. 3월부터 이듬해 2월까지 시간 막대를 끌거나 재생하면 나무마다 새잎, 꽃, 열매, 단풍, 낙엽, 눈이 날짜에 맞춰 바뀌고, 봄·여름·가을·겨울 테마와 지금 볼거리를 보여 줘요. 하늘에서 옮기고 확대해 보거나, 걷기 모드로 남쪽 경계 띠(A·B·C·E·G 구간)를 걷거나, 비행기 모드로 단지 위를 날 수 있어요. 3D 워크스루, 계절 시뮬레이션, 조경 타임랩스라고도 해요.">
 <!--
 VOICE: 이웃에게 말하듯 쉬운 해요체. 도면에서 온 것과 어림한 것을 나눠 말한다.
 IDEA: 설계 도면 한 장을 걸어 다닐 수 있는 단지로, 그리고 1년이 흐르는 단지로. 경계 띠 제안이 계절마다 어떻게 보이는지.
@@ -24,7 +24,7 @@ LAYOUT: 왼쪽 위 제목과 계절 테마, 오른쪽 위 미니맵, 아래 시�
 html,body{margin:0;height:100%;overflow:hidden;background:#cddbe6;color:var(--ink);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-font-smoothing:antialiased}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .panel{background:var(--bg);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
-header.top{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top));width:min(450px,calc(100% - 290px));padding:10px 14px}
+header.top{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top));width:min(450px,calc(100% - 330px));padding:10px 14px}
 header h1{font-size:16px;line-height:1.3;margin:0 0 2px;letter-spacing:-.01em}
 .sub{margin:0;font-size:12px;line-height:1.45;color:var(--mute)}
 .sub button{min-height:0;padding:0;border:0;background:none;color:var(--acc);font-size:12px;text-decoration:underline;text-underline-offset:2px;border-radius:0}
@@ -93,6 +93,67 @@ dialog h3{font-size:14px;margin:14px 0 4px}
 dialog p,dialog li{font-size:13.5px;line-height:1.6;margin:0 0 6px}
 dialog ul{padding-left:18px;margin:0}
 dialog form{text-align:right;margin-top:12px}
+.tools{display:flex;gap:5px;margin-top:6px}
+.zm{position:absolute;right:calc(100% + 6px);top:0;display:flex;flex-direction:column;gap:5px}
+.zm button{width:34px;height:34px;min-height:34px;padding:0;font-size:19px;font-weight:600;line-height:1;display:flex;align-items:center;justify-content:center;background:var(--bg);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.grp[hidden]{display:none}
+#spdM,#spdP{width:36px;padding:0;font-size:18px;font-weight:600}
+#spdO{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;min-width:112px;text-align:center;white-space:nowrap}
+button:disabled{opacity:.38;cursor:default;border-color:var(--line)}
+.tools button{flex:1;min-height:32px;padding:5px 9px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.tools svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+button.pri,a.pri{background:var(--acc);color:var(--accink);border-color:transparent}
+#pick{position:fixed;left:50%;top:76px;transform:translateX(-50%);display:none;align-items:center;gap:6px;padding:6px 6px 6px 14px;font-size:13px;width:max-content;max-width:calc(100% - 24px);z-index:4}
+#pick.on{display:flex}
+#pick span{flex:1;min-width:0}
+#pick button{min-height:32px;padding:5px 11px;font-size:12.5px}
+#tour{position:fixed;inset:0;z-index:30}
+#tour[hidden]{display:none}
+#tour .t-bg{position:absolute;inset:0}
+#tourH{position:absolute;border-radius:14px;box-shadow:0 0 0 200vmax rgba(8,14,10,.5);outline:2.5px solid var(--acc);outline-offset:1px;transition:left .28s,top .28s,width .28s,height .28s;pointer-events:none}
+#tourH.c{outline-color:transparent}
+#tourC{position:absolute;width:min(350px,calc(100% - 24px));padding:13px 16px 11px;transition:left .28s,top .28s}
+#tourC small{display:block;font-size:11.5px;font-weight:700;color:var(--acc)}
+#tourC b{display:block;font-size:16px;margin:3px 0 6px;letter-spacing:-.01em}
+#tourC p{margin:0;font-size:13.5px;line-height:1.6}
+.t-dots{display:flex;gap:4px;margin-top:11px}
+.t-dots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .2s}
+.t-dots i.on{background:var(--acc);width:16px}
+.t-btns{display:flex;gap:6px;margin-top:9px;align-items:center}
+.t-btns span{flex:1}
+.t-btns button{min-height:34px;padding:6px 13px;font-size:13px}
+#tourS{border-color:transparent;background:none;color:var(--mute);padding-left:2px}
+#fb{width:min(520px,calc(100% - 24px))}
+#fb .lead{color:var(--mute)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px;border:0;padding:0}
+.seg legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:inline-block;border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:7px 13px;font-size:13.5px;cursor:pointer}
+.seg input:checked+span{background:var(--acc);color:var(--accink);border-color:transparent}
+.seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.fbl{display:block;font-size:12.5px;font-weight:600;color:var(--mute);margin-bottom:4px}
+#fbT{display:block;width:100%;font:inherit;font-size:14px;line-height:1.5;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:light-dark(#fff,rgba(255,255,255,.06));color:var(--ink);resize:vertical;min-height:110px}
+#fbT:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.fbw{font-size:12.5px;color:var(--mute);background:var(--chip);border-radius:10px;padding:8px 10px;margin:10px 0 8px;line-height:1.55;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fbw div{flex:1;min-width:180px}
+.fbw b{color:var(--ink);font-weight:600}
+.fbw button{min-height:30px;padding:4px 11px;font-size:12.5px}
+.fbi{display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--mute)}
+.fbi input{width:16px;height:16px;margin:0;accent-color:var(--acc)}
+.fbb{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end}
+.fbb a{display:inline-flex;align-items:center;text-decoration:none;border-radius:999px;padding:7px 14px;font-size:13.5px;min-height:36px;border:1px solid transparent}
+.fbb a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#fbOk{font-size:12.5px;color:var(--acc);font-weight:600;margin:8px 0 0;text-align:right}
+#fbOk:empty{display:none}
+#fb .fine{font-size:12px;color:var(--mute);margin:8px 0 0}
+dialog .feat li b{font-weight:600}
+@media (max-width:760px){
+ .tools button{min-height:34px;font-size:12px;padding:4px 6px;gap:4px}
+ .tools .lg{display:none}
+ #pick{font-size:12.5px;padding-left:12px}
+ #fb{padding:16px}
+}
 @media (max-width:760px){
  header.top{width:auto;right:12px;left:12px;padding:8px 12px}
  header h1{font-size:14px;display:inline}
@@ -122,37 +183,50 @@ dialog form{text-align:right;margin-top:12px}
 <body>
 <canvas id="c" tabindex="0" aria-label="이문아이파크자이 3단지 조경 3D 모형"></canvas>
 <div id="labels" aria-hidden="true"></div>
-<header class="top panel">
+<header class="top panel" data-cmt="제목">
  <h1>이문아이파크자이 3단지 조경 3D</h1>
- <p class="sub"><span>조경 설계도면(L-101)으로 만든 모형이라 실제와 다를 수 있어요. </span><button type="button" id="aboutB">만든 방법과 어림한 것</button></p>
+ <p class="sub"><span>조경 설계도면(L-101)으로 만든 모형이라 실제와 다를 수 있어요. </span><button type="button" id="aboutB">기능과 만든 방법</button></p>
  <section id="theme" aria-label="계절 테마">
   <div class="th-h"><span id="thS">겨울 · 12~2월</span><b id="thT"></b></div>
   <p id="thP"></p>
   <div class="now"><span id="nowH">지금 볼거리</span><div id="nowL" class="now" style="margin:0"></div></div>
  </section>
 </header>
-<div id="miniw" class="panel"><canvas id="mini" aria-label="단지 지도. 누르면 그 자리로 가요"></canvas><small>지도를 누르면 그 자리로 가요</small></div>
-<div id="card" class="panel" role="status"><button type="button" id="cardX" aria-label="설명 닫기">닫기</button><b id="cardT"></b><small id="cardS"></small><p id="cardP"></p><p id="cardN"></p></div>
+<div id="miniw" class="panel" data-cmt="미니맵"><canvas id="mini" aria-label="단지 지도. 누르면 그 자리로 가요"></canvas><small>지도를 누르면 그 자리로 가요</small><div class="zm" role="group" aria-label="확대·축소"><button type="button" id="zIn" aria-label="가까이 (확대)" data-cmt="확대 버튼">+</button><button type="button" id="zOut" aria-label="멀리 (축소)" data-cmt="축소 버튼">−</button></div><div class="tools"><button type="button" id="tourB" data-cmt="사용법 버튼"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M6.1 6.2a1.95 1.95 0 1 1 2.7 1.8c-.5.2-.8.6-.8 1.1v.5M8 11.4v.2"/></svg>사용법</button><button type="button" id="fbB" class="pri" data-cmt="의견 버튼"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.2h11v7.6H7.2l-3.1 2.4v-2.4H2.5z"/></svg><span>의견<span class="lg">·버그</span></span></button></div></div>
+<div id="card" class="panel" role="status" data-cmt="구간 설명 카드"><button type="button" id="cardX" aria-label="설명 닫기">닫기</button><b id="cardT"></b><small id="cardS"></small><p id="cardP"></p><p id="cardN"></p></div>
 <div id="hint" class="panel" style="opacity:0"></div>
 <div id="joy" aria-hidden="true"><i></i></div>
 <nav class="bar panel" aria-label="보기 조작">
  <div class="tl">
-  <button type="button" id="playB" aria-pressed="false" aria-label="1년 재생"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="playI" d="M3 1.5v13l11-6.5z"/></svg></button>
-  <div class="tlw"><div class="tlb" id="tlb" aria-hidden="true"></div><div class="tlm" id="tlm" aria-hidden="true"></div><input type="range" id="day" min="0" max="364" step="1" value="0" aria-label="날짜, 3월부터 이듬해 2월까지"></div>
-  <output id="dayO" for="day"></output>
+  <button type="button" id="playB" aria-pressed="false" aria-label="1년 재생" data-cmt="재생 버튼"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="playI" d="M3 1.5v13l11-6.5z"/></svg></button>
+  <div class="tlw" data-cmt="시간 막대"><div class="tlb" id="tlb" aria-hidden="true"></div><div class="tlm" id="tlm" aria-hidden="true"></div><input type="range" id="day" min="0" max="364" step="1" value="0" aria-label="날짜, 3월부터 이듬해 2월까지" data-cmt="시간 막대"></div>
+  <output id="dayO" for="day" data-cmt="날짜 표시"></output>
  </div>
  <div class="btns">
   <div class="grp" role="group" aria-label="계절"><span>계절</span><button type="button" data-s="sp" aria-pressed="false">봄<small>3~5월</small></button><button type="button" data-s="su" aria-pressed="false">여름<small>6~8월</small></button><button type="button" data-s="fa" aria-pressed="false">가을<small>9~11월</small></button><button type="button" data-s="wi" aria-pressed="false">겨울<small>12~2월</small></button></div>
-  <div class="grp" role="group" aria-label="보는 방법"><span>보기</span><button type="button" data-m="fly" aria-pressed="true">하늘에서</button><button type="button" data-m="walk" aria-pressed="false">걷기</button></div>
+  <div class="grp" role="group" aria-label="보는 방법"><span>보기</span><button type="button" data-m="fly" aria-pressed="true">하늘에서</button><button type="button" data-m="walk" aria-pressed="false">걷기</button><button type="button" data-m="air" aria-pressed="false">비행기</button></div><div class="grp" id="spdG" role="group" aria-label="속도" hidden><span>속도</span><button type="button" id="spdM" aria-label="더 느리게">−</button><output id="spdO"></output><button type="button" id="spdP" aria-label="더 빠르게">+</button></div>
   <div class="grp" role="group" aria-label="가 보기"><span>가 보기</span><button type="button" data-v="all">전체</button><button type="button" data-v="A">A</button><button type="button" data-v="B">B</button><button type="button" data-v="C">C</button><button type="button" data-v="E">E</button><button type="button" data-v="G">G</button><button type="button" data-v="w304">304동 4층 창</button><button type="button" data-v="gate">동쪽 입구</button></div>
   <div class="grp"><button type="button" id="propB" aria-pressed="true">경계 띠 제안 식재</button></div>
  </div>
 </nav>
+<div id="pick" class="panel" role="status"><span id="pickT">의견을 남길 곳을 3D 화면에서 누르세요</span><button type="button" id="pickAll">화면 전체에 대해</button><button type="button" id="pickX">취소</button></div>
+<div id="tour" hidden><div class="t-bg"></div><div id="tourH"></div><div id="tourC" class="panel" role="dialog" aria-modal="true" aria-labelledby="tourT" aria-describedby="tourP"><small id="tourN"></small><b id="tourT"></b><p id="tourP"></p><div class="t-dots" id="tourD" aria-hidden="true"></div><div class="t-btns"><button type="button" id="tourS">건너뛰기</button><span></span><button type="button" id="tourPrev">이전</button><button type="button" id="tourNext" class="pri">다음</button></div></div></div>
 <div id="fade"></div>
 <div id="load"><div>단지 모형을 불러오는 중이에요</div><i><b id="loadb"></b></i><small id="loadt"></small></div>
 <dialog id="about">
- <h2>어떻게 만들었나요</h2>
+ <h2>기능과 만든 방법</h2>
  <p>단지 조경 설계도면 한 장(L-101 총괄식재계획도, 1/1200)의 CAD 정보를 읽어 3D로 세웠어요. 걸어 다니며 나무와 경계 띠를 둘러보고, 시간 막대로 1년을 흘려 볼 수 있어요.</p>
+ <h3>할 수 있는 것</h3>
+ <ul class="feat">
+  <li><b>시간 막대와 재생</b>: 3월부터 이듬해 2월까지 날짜를 옮기면 새잎, 꽃, 열매, 단풍, 낙엽, 눈과 해 그림자가 그날에 맞게 바뀌어요. ▶를 누르면 1년이 1분쯤에 흘러가요.</li>
+  <li><b>계절 버튼과 테마</b>: 봄·여름·가을·겨울 대표 날짜로 바로 가요. 위쪽 테마 칸의 볼거리를 누르면 그 나무가 모인 곳으로 날아가요.</li>
+  <li><b>하늘에서</b>: 지도처럼 끌어서 옮기고, 휠·두 손가락·+ − 버튼으로 확대·축소해요. 오른쪽 끌기(휴대폰은 두 손가락)로 돌리고, 두 번 누르면 그곳으로 다가가요.</li>
+  <li><b>걷기와 비행기</b>: 사람 눈높이로 걷거나, 비행기처럼 단지 위를 날아요. − + 버튼으로 속도를 바꿔요.</li>
+  <li><b>가 보기와 미니맵</b>: 경계 띠 구간(A·B·C·E·G), 304동 4층 창, 동쪽 입구로 바로 가요. 미니맵을 누르면 그 자리로 가요.</li>
+  <li><b>경계 띠 제안 식재</b>: 제안한 식물을 켜고 꺼서 지금 모습과 비교해요.</li>
+  <li><b>의견·버그</b>: 3D 화면에서 위치를 찍어 이상한 곳이나 고칠 점을 남겨요. 날짜와 위치가 함께 적혀요.</li>
+ </ul>
+ <p style="margin-top:8px"><button type="button" id="tourB2">사용법 안내 다시 보기</button></p>
  <h3>도면에서 가져온 것</h3>
  <ul>
   <li>대지 경계, 동 외곽선 7곳, 관목·지피 식재 범위, 단지 안 옹벽, 길·놀이터 선</li>
@@ -169,7 +243,7 @@ dialog form{text-align:right;margin-top:12px}
  </ul>
  <h3>어림한 것</h3>
  <ul>
-  <li>동 높이: 4층(층마다 약 3m)으로 세웠어요. 창 모양과 벽 색은 실제 외관이 아니에요.</li>
+  <li>동 높이: 4층(층마다 약 3m)으로 세웠어요. 벽은 실제처럼 베이지 화강석과 짙은 회색 판의 투톤으로 그렸지만, 창 크기와 배치는 어림이에요.</li>
   <li>수종: 범례의 수종별 그루 수에 맞춰 기호 모양으로 나눈 추정이라, 그루마다 수종이 다를 수 있어요. 나무 키는 심고 몇 년 뒤 크기예요.</li>
   <li>관목: 도면에 수종이 없어 아파트 단지에 흔한 회양목·사철나무, 철쭉류, 조팝나무, 수수꽃다리, 화살나무를 덩어리마다 하나씩 골라 넣었어요. 실제 수종과 다를 수 있어요.</li>
   <li>남쪽 뿜칠 옹벽 높이는 제안서 단면 값(A 6.5m → B 1.6m → C 3m)을, E는 6m로 어림했어요. 옹벽 위 이웃 건물은 5층으로 어림했어요.</li>
@@ -178,6 +252,18 @@ dialog form{text-align:right;margin-top:12px}
  <h3>도구</h3>
  <p>나무·관목·제안 식물·풀 모형은 Blender로 만들고, 화면과 계절 변화는 three.js로 그렸어요.</p>
  <form method="dialog"><button type="submit">닫기</button></form>
+</dialog>
+<dialog id="fb" aria-labelledby="fbH">
+ <h2 id="fbH">의견·버그 남기기</h2>
+ <p class="lead">이상하게 보이는 곳, 고쳤으면 하는 점, 더 보고 싶은 것을 알려 주세요.</p>
+ <fieldset class="seg"><legend>종류</legend><label><input type="radio" name="fbk" value="버그" checked><span>버그</span></label><label><input type="radio" name="fbk" value="수정 요청"><span>수정 요청</span></label><label><input type="radio" name="fbk" value="아이디어"><span>아이디어</span></label></fieldset>
+ <label class="fbl" for="fbT">내용</label>
+ <textarea id="fbT" rows="5" maxlength="2000" placeholder="예: 1월인데 B구간 흰말채 줄기가 초록색으로 보여요"></textarea>
+ <div class="fbw"><div><b>함께 적히는 정보</b><br><span id="fbW"></span></div><button type="button" id="fbP">3D에서 위치 찍기</button></div>
+ <label class="fbi"><input type="checkbox" id="fbI" checked>화면 크기와 브라우저 이름 넣기 (버그 확인용)</label>
+ <div class="fbb"><button type="button" id="fbX">닫기</button><button type="button" id="fbC">내용 복사</button><a id="fbG" class="pri" href="#" target="_blank" rel="noopener">GitHub 이슈로 보내기</a></div>
+ <p id="fbOk" role="status"></p>
+ <p class="fine">GitHub 이슈는 누구나 볼 수 있게 공개되고, 올리려면 GitHub 계정이 있어야 해요. 이름, 동·호수, 연락처는 적지 마세요. 계정이 없으면 '내용 복사'를 눌러 링크를 보내 준 분께 카카오톡이나 문자로 보내 주세요.</p>
 </dialog>
 <script type="module">
 import * as THREE from 'three';
@@ -323,6 +409,36 @@ const facade = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + 40, y0); g.lineTo(x0, y0 + 60); g.fill();
   g.fillStyle = '#d6cfc2'; g.fillRect(x0 - 8, y1 + 4, x1 - x0 + 16, 6);
 });
+// 단지 동 외벽: 베이지 화강석 + 창 쪽 짙은 회색 판 띠 (투톤). 한 장 = 가로 9m × 2개 층(6m)
+const facade2 = canvasTex(720, 480, (g, w, h) => {
+  const P = 80, X = m => m * P, Y = m => h - m * P, R = Math.random;
+  g.fillStyle = '#eadfc1'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < 6; y += 0.6) for (let x = (Math.round(y / 0.6) % 2) * 0.6 - 1.2; x < 9; x += 1.2) { g.fillStyle = R() < .5 ? `rgba(255,248,228,${(R() * .1).toFixed(3)})` : `rgba(140,118,80,${(R() * .08).toFixed(3)})`; g.fillRect(X(x), Y(y + 0.6), 1.2 * P, 0.6 * P); }
+  for (let i = 0; i < 20000; i++) { const r = R(); g.fillStyle = r < .4 ? 'rgba(130,108,72,.10)' : r < .78 ? 'rgba(255,253,245,.24)' : r < .93 ? 'rgba(80,72,62,.08)' : 'rgba(170,130,85,.12)'; g.fillRect(R() * w, R() * h, 1 + R(), 1 + R()); }
+  g.strokeStyle = 'rgba(120,104,78,.2)'; g.lineWidth = 1.2;
+  for (let y = 0; y <= 6.01; y += 0.6) { g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(w, Y(y)); g.stroke(); }
+  for (let r = 0; r < 10; r++) for (let x = (r % 2) * 0.6; x < 9; x += 1.2) { g.beginPath(); g.moveTo(X(x), Y(r * 0.6)); g.lineTo(X(x), Y(r * 0.6 + 0.6)); g.stroke(); }
+  const winDraw = (x, y, ww, hh, n) => {
+    g.fillStyle = '#383b3f'; g.fillRect(x - 4, y - 4, ww + 8, hh + 8);
+    const gr = g.createLinearGradient(x, y, x + ww * .5, y + hh); gr.addColorStop(0, '#d6dce0'); gr.addColorStop(.45, '#a0aab2'); gr.addColorStop(1, '#78838c'); g.fillStyle = gr; g.fillRect(x, y, ww, hh);
+    const cw = ww / n;
+    for (let k = 0; k < n; k++) if (R() < .6) { g.fillStyle = `rgba(236,232,222,${(.3 + R() * .35).toFixed(2)})`; g.fillRect(x + k * cw + cw * (.05 + R() * .2), y + 3, cw * (.35 + R() * .45), hh - 6); }
+    g.fillStyle = '#383b3f'; for (let k = 1; k < n; k++) g.fillRect(x + k * cw - 2.5, y, 5, hh);
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + ww * .3, y); g.lineTo(x, y + hh * .55); g.fill();
+  };
+  const WINS = [[[2.0, 3.9, 2], [4.8, 5.8, 1], [6.8, 8.6, 2]], [[2.2, 3.3, 1], [4.3, 6.2, 2], [7.3, 8.5, 1]]];
+  for (let f = 0; f < 2; f++) {
+    const b0 = f * 3 + 1.0, b1 = f * 3 + 3.0, x0 = 1.4, x1 = 9;
+    g.fillStyle = '#5c5f63'; g.fillRect(X(x0), Y(b1), X(x1 - x0), (b1 - b0) * P);
+    for (let x = x0; x < x1 - 0.01; x += 1.2) for (const [p0, p1] of [[b0, b0 + 0.66], [b0 + 0.66, b1]]) { g.fillStyle = R() < .5 ? `rgba(255,255,255,${(R() * .06).toFixed(3)})` : `rgba(0,0,0,${(R() * .08).toFixed(3)})`; g.fillRect(X(x), Y(p1), 1.2 * P, (p1 - p0) * P); }
+    g.strokeStyle = 'rgba(30,31,34,.45)'; g.lineWidth = 1.5;
+    for (let x = x0; x <= x1 + 0.01; x += 1.2) { g.beginPath(); g.moveTo(X(x), Y(b1)); g.lineTo(X(x), Y(b0)); g.stroke(); }
+    g.beginPath(); g.moveTo(X(x0), Y(b0 + 0.66)); g.lineTo(X(x1), Y(b0 + 0.66)); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(X(x0), Y(b1) , X(x1 - x0), 2);
+    for (const [a, c, n] of WINS[f]) winDraw(X(a), Y(b0 + 1.92), X(c - a), 1.2 * P, n);
+  }
+});
+facade2.repeat.set(1 / 3, 1 / 2);
 const shot = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#8d8f8a'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 9000; i++) { const v = Math.random(); g.fillStyle = `rgba(${v < .5 ? '40,40,38' : '200,200,195'},${.05 + Math.random() * .08})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); }
@@ -371,7 +487,7 @@ function buildMass(list, wallMat, roofMat, parapet) {
   const w = new THREE.Mesh(gb.geo(), wallMat); w.castShadow = w.receiveShadow = true; scene.add(w);
   for (const rg of roofs) { const r = new THREE.Mesh(rg, roofMat); r.castShadow = r.receiveShadow = true; scene.add(r); }
 }
-buildMass(S.buildings, new THREE.MeshLambertMaterial({map: facade}), snowy(new THREE.MeshLambertMaterial({color: 0x8f8a82})), 1.0);
+buildMass(S.buildings, new THREE.MeshLambertMaterial({map: facade2, emissiveMap: facade2, emissive: 0xffffff, emissiveIntensity: 0.2}), snowy(new THREE.MeshLambertMaterial({color: 0x8f8a82})), 1.0);
 buildMass(S.neighbors, new THREE.MeshLambertMaterial({map: facade, color: 0xc9c4bb}), snowy(new THREE.MeshLambertMaterial({color: 0x86827b})), 0.6);
 
 // ------------------------------------------------------------------ walls & fences
@@ -867,12 +983,32 @@ function setCardNote() { const s = seasonOf(day); $('cardN').innerHTML = ''; con
 
 // ------------------------------------------------------------------ controls
 const controls = new OrbitControls(cam, renderer.domElement);
-controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = 1.45; controls.minDistance = 12; controls.maxDistance = 900;
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = 1.45; controls.minDistance = 5; controls.maxDistance = 1200;
+controls.screenSpacePanning = false; controls.zoomToCursor = true; controls.zoomSpeed = 1.2;
+controls.mouseButtons = {LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE};
+controls.touches = {ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE};
 const homeCam = () => { const k = innerWidth < innerHeight ? 1.75 : 1; return new THREE.Vector3(205 + 125 * k, 32 + 178 * k, 105 + 225 * k); };
 const HOME = new THREE.Vector3(205, 32, 105);
 controls.target.copy(HOME); cam.position.copy(homeCam()); controls.autoRotate = true; controls.autoRotateSpeed = 0.35;
 controls.addEventListener('start', () => { controls.autoRotate = false; });
 let mode = 'fly';
+const air = {turn: 0, vy: 0, roll: 0, goal: null};
+const SPDK = {walk: [0.25, 0.5, 1, 1.5, 2, 3, 4], air: [0, 0.25, 0.5, 1, 1.5, 2, 3, 4]}, SPDB = {walk: 1.6, air: 14}, spdI = {walk: 2, air: 3};
+const spdK = () => SPDK[mode] ? SPDK[mode][spdI[mode]] : 1;
+function spdShow() {
+  if (!SPDK[mode]) return;
+  const k = spdK(); let t = k === 0 ? '제자리' : `시속 ${Math.round(SPDB[mode] * k * 3.6)}km`;
+  if (mode === 'air') t += ` · 높이 ${Math.max(0, Math.round(pl.y - H(pl.x, pl.z)))}m`;
+  $('spdO').textContent = t; $('spdM').disabled = spdI[mode] === 0; $('spdP').disabled = spdI[mode] === SPDK[mode].length - 1;
+}
+function spdStep(d) { if (!SPDK[mode]) return; spdI[mode] = Math.max(0, Math.min(SPDK[mode].length - 1, spdI[mode] + d)); spdShow(); showHint(mode === 'air' && spdK() === 0 ? '제자리에 떠 있어요. + 를 누르면 다시 날아가요.' : '속도: ' + $('spdO').textContent.split(' · ')[0], 1600); }
+function zoomBy(d) {
+  if (mode === 'fly') {
+    controls.autoRotate = false;
+    const off = cam.position.clone().sub(controls.target), L = off.length(), nL = Math.min(controls.maxDistance, Math.max(controls.minDistance, L * (d > 0 ? 0.6 : 1.65)));
+    tween = {t0: performance.now(), d: 380, p0: cam.position.clone(), p1: controls.target.clone().addScaledVector(off, nL / L), q0: controls.target.clone(), q1: controls.target.clone()};
+  } else { cam.fov = Math.max(25, Math.min(80, cam.fov - d * 9)); cam.updateProjectionMatrix(); }
+}
 const pl = {x: 130, z: 158, yaw: 0, pitch: -0.05, y: 0, fixY: null};
 const bc = document.createElement('canvas'); bc.width = blk.width; bc.height = blk.height;
 const bctx = bc.getContext('2d', {willReadFrequently: true}); bctx.drawImage(blk, 0, 0);
@@ -885,7 +1021,8 @@ addEventListener('keydown', e => {
   const tg = e.target instanceof Element ? e.target : null;
   if (tg && tg.closest('dialog, input')) return;
   if (tg && tg.closest('button') && (e.code === 'Space' || e.code === 'Enter')) return;
-  keys[e.code] = true; if (mode === 'walk' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); if (mode === 'fly' && /^(Key[WASD]|Arrow)/.test(e.code)) setMode('walk');
+  keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (!e.repeat && ['Minus', 'NumpadSubtract', 'Equal', 'NumpadAdd'].includes(e.code)) { const d = /Minus|Subtract/.test(e.code) ? -1 : 1; if (mode === 'fly') zoomBy(d); else spdStep(d); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -896,28 +1033,95 @@ joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy) moveJoy(e)
 const endJoy = e => { if (e.pointerId === joy) { joy = null; jv.x = jv.y = 0; knob.style.transform = ''; } };
 joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercancel', endJoy);
 function moveJoy(e) { const r = joyEl.getBoundingClientRect(); let dx = (e.clientX - r.left - r.width / 2) / (r.width / 2), dy = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } jv.x = dx; jv.y = dy; knob.style.transform = `translate(${dx * 36}px,${dy * 36}px)`; }
-cv.addEventListener('pointerdown', e => { if (mode !== 'walk') return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); cv.focus(); });
-cv.addEventListener('pointermove', e => { if (mode !== 'walk' || !ptrs.has(e.pointerId)) return; const [px, py] = ptrs.get(e.pointerId); const k = touch ? 0.006 : 0.0045; pl.yaw += (e.clientX - px) * k; pl.pitch = Math.max(-1.35, Math.min(1.2, pl.pitch + (e.clientY - py) * k)); ptrs.set(e.pointerId, [e.clientX, e.clientY]); hideHint(); });
+cv.addEventListener('pointerdown', e => { if (mode === 'fly') return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); cv.focus(); });
+cv.addEventListener('pointermove', e => { if (mode === 'fly' || !ptrs.has(e.pointerId)) return; const [px, py] = ptrs.get(e.pointerId); const k = touch ? 0.006 : 0.0045; pl.yaw += (e.clientX - px) * k; pl.pitch = Math.max(-1.35, Math.min(1.2, pl.pitch + (e.clientY - py) * k)); ptrs.set(e.pointerId, [e.clientX, e.clientY]); hideHint(); });
 const endP = e => ptrs.delete(e.pointerId); cv.addEventListener('pointerup', endP); cv.addEventListener('pointercancel', endP);
-cv.addEventListener('wheel', e => { if (mode !== 'walk') return; e.preventDefault(); cam.fov = Math.max(30, Math.min(80, cam.fov + e.deltaY * 0.03)); cam.updateProjectionMatrix(); }, {passive: false});
+cv.addEventListener('wheel', e => { if (mode === 'fly') return; e.preventDefault(); cam.fov = Math.max(30, Math.min(80, cam.fov + e.deltaY * 0.03)); cam.updateProjectionMatrix(); }, {passive: false});
 
 let hintT = 0;
 function showHint(t, ms = 6000) { const h = $('hint'); h.textContent = t; h.style.opacity = 1; hintT = performance.now() + ms; }
 function hideHint() { if (hintT && performance.now() > hintT - 4500) { $('hint').style.opacity = 0; hintT = 0; } }
 function setMode(m, keepPos) {
   if (m === mode && !keepPos) return;
+  const prev = mode;
   mode = m; document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  $('spdG').hidden = m === 'fly'; air.turn = air.vy = air.roll = 0; air.goal = null;
   if (m === 'walk') {
     controls.enabled = false; controls.autoRotate = false;
-    if (!keepPos) { const [x, z] = freeNear(controls.target.x, controls.target.z); pl.x = x; pl.z = z; pl.yaw = yawTo(cam.position.x, cam.position.z, x, z); pl.pitch = -0.05; pl.fixY = null; pl.y = H(x, z) + 1.6; }
+    if (!keepPos) {
+      if (prev === 'air') { const [x, z] = freeNear(pl.x, pl.z); pl.x = x; pl.z = z; pl.yaw = openYaw(x, z, pl.yaw); pl.pitch = -0.05; pl.fixY = null; }
+      else { const [x, z] = freeNear(controls.target.x, controls.target.z); pl.x = x; pl.z = z; pl.yaw = yawTo(cam.position.x, cam.position.z, x, z); pl.pitch = -0.05; pl.fixY = null; pl.y = H(x, z) + 1.6; }
+    }
     cam.fov = 62; cam.updateProjectionMatrix(); scene.fog.near = 120; scene.fog.far = 900;
     joyEl.style.display = touch ? 'block' : 'none';
-    showHint(touch ? '왼쪽 아래 동그라미를 끌면 걷고, 화면을 끌면 둘러봐요.' : '화면을 끌어 둘러보고, W·A·S·D나 화살표로 걸어요. Shift는 빨리 걷기.');
+    showHint(touch ? '왼쪽 아래 동그라미를 끌면 걷고, 화면을 끌면 둘러봐요. 속도는 아래 − + 버튼으로 바꿔요.' : '화면을 끌어 둘러보고, W·A·S·D나 화살표로 걸어요. 속도는 아래 − + 버튼이나 − + 키로 바꾸고, Shift를 누르면 잠깐 빨라져요.', 8000);
+  } else if (m === 'air') {
+    controls.enabled = false; controls.autoRotate = false;
+    if (!keepPos) {
+      if (prev === 'walk') { air.goal = H(pl.x, pl.z) + 35; pl.fixY = null; pl.pitch = -0.12; }
+      else { pl.x = cam.position.x; pl.z = cam.position.z; pl.y = Math.min(cam.position.y, H(pl.x, pl.z) + 140); pl.yaw = yawTo(cam.position.x, cam.position.z, controls.target.x, controls.target.z); pl.pitch = -0.32; }
+    }
+    cam.fov = 62; cam.updateProjectionMatrix(); scene.fog.near = 300; scene.fog.far = 2000;
+    joyEl.style.display = touch ? 'block' : 'none';
+    showHint(touch ? '보는 쪽으로 날아가요. 동그라미를 좌우로 밀면 방향을 틀고, 위아래로 밀면 오르내려요. 속도는 아래 − + 버튼.' : '보는 쪽으로 날아가요. ←→나 A·D로 방향, ↑↓나 W·S로 오르내리고, 화면을 끌어 둘러봐요. 속도는 − + 버튼이나 − + 키.', 9000);
   } else {
     controls.enabled = true; joyEl.style.display = 'none'; cam.fov = 50; cam.updateProjectionMatrix(); scene.fog.near = 400; scene.fog.far = 2200;
-    if (!keepPos) { const fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw); controls.target.set(pl.x + fx * 25, H(pl.x, pl.z), pl.z + fz * 25); cam.position.set(pl.x - fx * 50, H(pl.x, pl.z) + 60, pl.z - fz * 50); }
-    showHint('끌어서 돌리고, 두 손가락이나 휠로 가까이 가요. 오른쪽 끌기는 옆으로 옮기기.');
+    if (!keepPos) {
+      const fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw);
+      if (prev === 'air') { const g = H(pl.x, pl.z), d = Math.max(40, (pl.y - g) * 1.3); controls.target.set(pl.x + fx * d, H(pl.x + fx * d, pl.z + fz * d), pl.z + fz * d); cam.position.set(pl.x, Math.max(pl.y, g + 25), pl.z); }
+      else { controls.target.set(pl.x + fx * 25, H(pl.x, pl.z), pl.z + fz * 25); cam.position.set(pl.x - fx * 50, H(pl.x, pl.z) + 60, pl.z - fz * 50); }
+    }
+    showHint(touch ? '한 손가락으로 끌면 옮겨지고, 두 손가락으로 벌리면 확대, 두 손가락을 함께 움직이면 돌려요.' : '끌면 옮겨지고, 휠이나 + − 버튼으로 확대·축소해요. 오른쪽 끌기나 Shift+끌기로 돌리고, 두 번 누르면 그곳으로 다가가요.', 7000);
   }
+  spdShow(); layoutUI();
+  if (m !== 'fly') requestAnimationFrame(() => { const sc = document.querySelector('.btns'), er = $('spdG').getBoundingClientRect(), sr = sc.getBoundingClientRect(); if (sc.scrollWidth > sc.clientWidth && (er.right > sr.right || er.left < sr.left)) sc.scrollLeft += er.right - sr.right + 10; });
+}
+function openYaw(x, z, yaw) { // the facing with the most open ground ahead, keeping the current one if it is open enough
+  const run = a => { const fx = -Math.sin(a), fz = -Math.cos(a); let d = 0; while (d < 40 && !blocked(x + fx * (d + 1), z + fz * (d + 1))) d++; return d; };
+  if (run(yaw) >= 15) return yaw;
+  let best = yaw, bd = -1; for (let k = 0; k < 16; k++) { const a = yaw + k * Math.PI / 8, d = run(a); if (d > bd) { bd = d; best = a; } } return best;
+}
+function airFloor(x, z) { let f = H(x, z) + 3; for (const e of BLD) if (pip(x, z, e.b.p)) f = Math.max(f, e.b.base + e.b.fl * 3 + 4); return f; }
+let airUI = 0;
+function stepAir(dt, now) {
+  const turnIn = Math.max(-1, Math.min(1, (keys.ArrowRight || keys.KeyD || keys.KeyE ? 1 : 0) - (keys.ArrowLeft || keys.KeyA || keys.KeyQ ? 1 : 0) + jv.x));
+  const climbIn = Math.max(-1, Math.min(1, (keys.ArrowUp || keys.KeyW || keys.Space ? 1 : 0) - (keys.ArrowDown || keys.KeyS || keys.KeyC ? 1 : 0) - jv.y));
+  if (Math.abs(turnIn) + Math.abs(climbIn) > 0.05) { hideHint(); if (Math.abs(climbIn) > 0.05) air.goal = null; }
+  const v = SPDB.air * spdK() * (keys.ShiftLeft || keys.ShiftRight ? 2 : 1);
+  air.turn += (turnIn - air.turn) * Math.min(1, dt * 4);
+  pl.yaw -= air.turn * dt * 0.85;
+  const vyT = Math.abs(climbIn) > 0.05 ? climbIn * (6 + v * 0.3) : air.goal !== null ? Math.max(-15, Math.min(15, (air.goal - pl.y) * 0.9)) : 0;
+  if (air.goal !== null && Math.abs(air.goal - pl.y) < 0.6) air.goal = null;
+  air.vy += (vyT - air.vy) * Math.min(1, dt * 3);
+  const dx = pl.x - HOME.x, dz = pl.z - HOME.z;
+  if (Math.hypot(dx, dz) > 430 && v > 0) { let d = Math.atan2(dx, dz) - pl.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); pl.yaw += d * Math.min(1, dt * 0.9); if (!hintT) showHint('단지 쪽으로 돌아가요.', 2000); }
+  pl.x += -Math.sin(pl.yaw) * v * dt; pl.z += -Math.cos(pl.yaw) * v * dt; pl.y += air.vy * dt;
+  const fl = airFloor(pl.x, pl.z);
+  if (pl.y < fl) { pl.y = Math.max(fl - 2, pl.y + (fl - pl.y) * Math.min(1, dt * 6)); if (air.vy < 0) air.vy = 0; }
+  if (pl.y > 350) { pl.y = 350; if (air.vy > 0) air.vy = 0; }
+  air.roll += (-air.turn * 0.38 * Math.min(1, v / 10 + 0.2) - air.roll) * Math.min(1, dt * 3);
+  const nose = Math.atan2(air.vy, Math.max(v, 4)) * 0.5;
+  cam.position.set(pl.x, pl.y, pl.z); cam.rotation.set(Math.max(-1.45, Math.min(1.3, pl.pitch + nose)), pl.yaw, air.roll);
+  const g = H(pl.x, pl.z); shadowAt(pl.x, g, pl.z, Math.min(260, Math.max(90, (pl.y - g) * 1.5)));
+  if (now > airUI) { airUI = now + 250; spdShow(); }
+}
+function flyKeys(dt) {
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), rot = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  if (!f && !r && !rot) return;
+  tween = null; controls.autoRotate = false; hideHint();
+  const off = cam.position.clone().sub(controls.target), dist = off.length();
+  if (f || r) {
+    const az = Math.atan2(off.x, off.z), fx = -Math.sin(az), fz = -Math.cos(az), sp = Math.max(8, dist * 0.9) * dt * (keys.ShiftLeft || keys.ShiftRight ? 2.5 : 1);
+    const mx = (fx * f - fz * r) * sp, mz = (fz * f + fx * r) * sp; controls.target.x += mx; controls.target.z += mz; cam.position.x += mx; cam.position.z += mz;
+  }
+  if (rot) { const a = rot * dt * 1.2, c = Math.cos(a), sn = Math.sin(a); cam.position.x = controls.target.x + off.x * c - off.z * sn; cam.position.z = controls.target.z + off.x * sn + off.z * c; }
+}
+function flyFix(dt) {
+  if (tween) return;
+  const t = controls.target, cx = Math.min(Math.max(t.x, -70), 490), cz = Math.min(Math.max(t.z, -70), 285);
+  const dx = cx - t.x, dz = cz - t.z, dy = (H(cx, cz) - t.y) * Math.min(1, dt * 3);
+  t.x += dx; t.y += dy; t.z += dz; cam.position.x += dx; cam.position.y += dy; cam.position.z += dz;
+  const gy = H(cam.position.x, cam.position.z) + 2; if (cam.position.y < gy) cam.position.y = gy;
 }
 let tween = null;
 const fade = (fn) => { const f = $('fade'); f.style.opacity = 1; setTimeout(() => { fn(); f.style.opacity = 0; }, 260); };
@@ -936,7 +1140,9 @@ function goView(v) {
 function goSpot(g) {
   if (typeof g === 'string') { goView(g); return; }
   $('card').style.display = 'none'; cardZone = null;
-  if (mode === 'walk') {
+  if (mode === 'air') {
+    fade(() => { const fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw); pl.x = g.x - fx * 80; pl.z = g.z - fz * 80; pl.y = Math.max(airFloor(pl.x, pl.z), H(g.x, g.z) + 40); pl.pitch = -0.42; air.vy = 0; air.goal = null; });
+  } else if (mode === 'walk') {
     fade(() => {
       let best = null;
       for (let k = 0; k < 16 && !best; k++) { const a = k * 0.3927 + 0.4, X = g.x + Math.cos(a) * 12, Z = g.z + Math.sin(a) * 12; if (!blocked(X, Z)) best = [X, Z]; }
@@ -952,6 +1158,8 @@ document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', (
 document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { setPlay(false); setDay(THEME[b.dataset.s].go); }));
 document.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => goView(b.dataset.v)));
 $('propB').addEventListener('click', () => setProp(!propOn));
+$('spdM').addEventListener('click', () => spdStep(-1)); $('spdP').addEventListener('click', () => spdStep(1));
+$('zIn').addEventListener('click', () => zoomBy(1)); $('zOut').addEventListener('click', () => zoomBy(-1));
 $('cardX').addEventListener('click', () => { $('card').style.display = 'none'; cardZone = null; });
 $('aboutB').addEventListener('click', () => $('about').showModal());
 
@@ -985,7 +1193,7 @@ function drawMini() {
   for (const b of S.buildings) { mctx.beginPath(); b.p.forEach((p, i) => { const [X, Y] = m2c(p[0], p[1]); i ? mctx.lineTo(X, Y) : mctx.moveTo(X, Y); }); mctx.fill(); }
   mctx.font = `bold ${Math.round(10 * devicePixelRatio)}px system-ui`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
   for (const id in ZONES) { const [X, Y] = m2c(ZONES[id].l[0], ZONES[id].l[1]); mctx.fillStyle = accHex; mctx.beginPath(); mctx.arc(X, Y, 7 * devicePixelRatio, 0, 7); mctx.fill(); mctx.fillStyle = '#fff'; mctx.fillText(id, X, Y + 0.5); }
-  const px = mode === 'walk' ? pl.x : controls.target.x, pz = mode === 'walk' ? pl.z : controls.target.z, yaw = mode === 'walk' ? pl.yaw : Math.atan2(-(controls.target.x - cam.position.x), -(controls.target.z - cam.position.z));
+  const px = mode !== 'fly' ? pl.x : controls.target.x, pz = mode !== 'fly' ? pl.z : controls.target.z, yaw = mode !== 'fly' ? pl.yaw : Math.atan2(-(controls.target.x - cam.position.x), -(controls.target.z - cam.position.z));
   const [X, Y] = m2c(px, pz), s = devicePixelRatio;
   mctx.save(); mctx.translate(X, Y); mctx.rotate(-yaw);
   mctx.fillStyle = 'rgba(214,60,48,.25)'; mctx.beginPath(); mctx.moveTo(0, 0); mctx.arc(0, 0, 26 * s, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); mctx.fill();
@@ -995,6 +1203,7 @@ function drawMini() {
 mini.addEventListener('click', e => {
   const r = mini.getBoundingClientRect(); const x = MX0 + (e.clientX - r.left) / r.width * (MX1 - MX0), z = MZ0 + (e.clientY - r.top) / r.height * (MZ1 - MZ0);
   if (mode === 'walk') fade(() => { const [X, Z] = freeNear(x, z); pl.x = X; pl.z = Z; pl.fixY = null; pl.y = H(X, Z) + 1.6; });
+  else if (mode === 'air') fade(() => { pl.x = x; pl.z = z; pl.y = Math.max(pl.y, airFloor(x, z) + 15); });
   else { const d = new THREE.Vector3(x, H(x, z), z).sub(controls.target); controls.target.add(d); cam.position.add(d); controls.autoRotate = false; }
 });
 
@@ -1005,6 +1214,7 @@ function layoutUI() {
   if (narrow) { card.style.top = (hh + 22) + 'px'; card.style.bottom = 'auto'; hint.style.top = 'auto'; hint.style.bottom = (bh + 24 + 124 + 14) + 'px'; $('miniw').style.bottom = (bh + 10) + 'px'; }
   else { card.style.top = 'auto'; card.style.bottom = (bh + 22) + 'px'; hint.style.top = (hh + 24) + 'px'; hint.style.bottom = ''; $('miniw').style.bottom = ''; }
   joyEl.style.bottom = (bh + 24) + 'px';
+  const pk = $('pick'); if (narrow) { pk.style.top = 'auto'; pk.style.bottom = (bh + 24 + 124 + 14) + 'px'; } else { pk.style.top = (hh + 24) + 'px'; pk.style.bottom = ''; }
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); sizeMini(); layoutUI(); }
 addEventListener('resize', resize); resize();
@@ -1025,7 +1235,7 @@ function step(now) {
     let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - jv.y, r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + jv.x;
     const turn = (keys.ArrowRight || keys.KeyE ? 1 : 0) - (keys.ArrowLeft || keys.KeyQ ? 1 : 0); pl.yaw -= turn * dt * 1.6;
     if (Math.abs(f) > 0.01 || Math.abs(r) > 0.01) {
-      const sp = (keys.ShiftLeft || keys.ShiftRight ? 4.5 : 1.6) * dt, fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw);
+      const sp = SPDB.walk * spdK() * (keys.ShiftLeft || keys.ShiftRight ? 2.8 : 1) * dt, fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw);
       const dx = (fx * f - fz * r) * sp, dz = (fz * f + fx * r) * sp;
       if (pl.fixY !== null) { pl.fixY = null; const [x, z] = freeNear(pl.x, pl.z); pl.x = x; pl.z = z; }
       if (!blocked(pl.x + dx, pl.z + dz)) { pl.x += dx; pl.z += dz; } else if (!blocked(pl.x + dx, pl.z)) pl.x += dx; else if (!blocked(pl.x, pl.z + dz)) pl.z += dz;
@@ -1034,13 +1244,17 @@ function step(now) {
     const ty = pl.fixY ?? H(pl.x, pl.z) + 1.6; pl.y += (ty - pl.y) * Math.min(1, dt * (pl.fixY !== null ? 20 : 8));
     cam.position.set(pl.x, pl.y, pl.z); cam.rotation.set(pl.pitch, pl.yaw, 0);
     shadowAt(pl.x, pl.y, pl.z, 70);
+  } else if (mode === 'air') {
+    stepAir(dt, now);
   } else {
+    flyKeys(dt);
     controls.update();
+    flyFix(dt);
     const d = cam.position.distanceTo(controls.target); shadowAt(controls.target.x, controls.target.y, controls.target.z, Math.min(260, Math.max(70, d * 0.75)));
   }
   sky.position.copy(cam.position);
   PT.mat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
-  const fx = mode === 'walk' ? pl.x : controls.target.x, fz = mode === 'walk' ? pl.z : controls.target.z;
+  const fx = mode !== 'fly' ? pl.x : controls.target.x, fz = mode !== 'fly' ? pl.z : controls.target.z;
   PT.step(dt, now, fx, fz, day);
   const w = innerWidth, h = innerHeight;
   for (const L of LB) {
@@ -1051,6 +1265,7 @@ function step(now) {
     L.d.style.transform = `translate(-50%,-100%) translate(${((tmpV.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmpV.y) / 2 * h).toFixed(1)}px)`;
     L.d.style.opacity = mode === 'walk' ? Math.max(0.3, 1 - dist / 120) : 1;
   }
+  if (CMA && (cmMode || cmComposer) && now > cmT) { cmT = now + 50; cmPlace(false); }
   if (now > miniT) { drawMini(); miniT = now + 100; }
   if (hintT && now > hintT) { $('hint').style.opacity = 0; hintT = 0; }
   renderer.render(scene, cam); window.__tri = renderer.info.render.triangles; window.__calls = renderer.info.render.calls;
@@ -1058,11 +1273,272 @@ function step(now) {
   if (frames === 90) { const avg = acc / frames; if (avg > 1 / 26 && tuned === 0) { DPR = 1; renderer.setPixelRatio(1); resize(); tuned = 1; } else if (avg > 1 / 22 && tuned === 1) { sun.castShadow = false; tuned = 2; } frames = 0; acc = 0; }
   requestAnimationFrame(step);
 }
+// ------------------------------------------------------------------ picking a spot in 3D (for comments)
+const rcast = new THREE.Raycaster(), ndc = new THREE.Vector2(), pv = new THREE.Vector3();
+const dateTxt = t => { const [m, d] = md(t); return `${m}월 ${d}일(${THEME[seasonOf(t)].n})`; };
+const viewTxt = () => ({fly: '하늘에서', walk: '걷기', air: '비행기'})[mode];
+const f1 = n => (Math.round(n * 10) / 10).toFixed(1);
+const BLD = [...S.buildings.map(b => ({b, n: b.n || '건물'})), ...S.neighbors.map(b => ({b, n: '이웃 건물'}))];
+function nearLabel(x, z) {
+  let best = null, bd = 40;
+  for (const id in ZONES) { const d = Math.hypot(ZONES[id].l[0] - x, ZONES[id].l[1] - z); if (d < bd) { bd = d; best = id + '구간'; } }
+  if (best) return best + ' 부근';
+  bd = 60;
+  for (const l of S.labels) { const d = Math.hypot(l.x - x, l.z - z); if (d < bd) { bd = d; best = l.t.replace(/\s*\(.*\)$/, ''); } }
+  return best ? best + ' 부근' : '단지 둘레';
+}
+const lookAt = () => mode !== 'fly' ? [pl.x, pl.z] : [controls.target.x, controls.target.z];
+function pickAt(cx, cy) {
+  ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1);
+  cam.updateMatrixWorld(); rcast.setFromCamera(ndc, cam);
+  const o = rcast.ray.origin, dv = rcast.ray.direction;
+  let tT = Infinity, tree = null;
+  for (const it of TREES) { // crowns as spheres
+    const r = Math.max(it.sx, it.H * 0.3), ox = it.x - o.x, oy = it.y + it.H * 0.62 - o.y, oz = it.z - o.z, tc = ox * dv.x + oy * dv.y + oz * dv.z;
+    if (tc <= 0) continue; const d2 = ox * ox + oy * oy + oz * oz - tc * tc; if (d2 > r * r) continue;
+    const th = tc - Math.sqrt(r * r - d2); if (th > 0.4 && th < tT) { tT = th; tree = it; }
+  }
+  const inB = (x, y, z) => { if (y > 90) return null; for (const e of BLD) if (y < e.b.base + e.b.fl * 3 + 1 && pip(x, z, e.b.p)) return e; return null; };
+  let t = 0.3, prev = 0, hit = null, bld = null;
+  for (let i = 0; i < 4000 && t < Math.min(tT, 3000); i++) {
+    const x = o.x + dv.x * t, y = o.y + dv.y * t, z = o.z + dv.z * t, h = H(x, z), b = inB(x, y, z);
+    if (y <= h || b) {
+      let a = prev, c = t;
+      for (let k = 0; k < 18; k++) { const m = (a + c) / 2, X = o.x + dv.x * m, Y = o.y + dv.y * m, Z = o.z + dv.z * m; if (Y <= H(X, Z) || inB(X, Y, Z)) c = m; else a = m; }
+      hit = c; bld = b; break;
+    }
+    prev = t; t += Math.min(3, Math.max(0.3, (y - h) * 0.4));
+  }
+  if (tree && tT <= (hit ?? Infinity)) return {v: o.clone().addScaledVector(dv, tT), place: tree.name + ' · ' + nearLabel(tree.x, tree.z)};
+  if (hit === null) return null;
+  const v = o.clone().addScaledVector(dv, hit);
+  return {v, place: bld ? bld.n : nearLabel(v.x, v.z)};
+}
+const fitA = a => { while (new TextEncoder().encode(a).length > 250) a = a.slice(0, -1); return a; };
+const spotAnchor = h => fitA(`${h.place} · ${dateTxt(day)} · 3D x=${f1(h.v.x)} y=${f1(h.v.y)} z=${f1(h.v.z)} · ${viewTxt()}${propOn ? '' : ' · 제안 식재 끔'}`);
+function parseAnchor(a) {
+  a = String(a || '');
+  const m = /3D x=(-?\d+(?:\.\d+)?) y=(-?\d+(?:\.\d+)?) z=(-?\d+(?:\.\d+)?)/.exec(a), d = /(\d{1,2})월 (\d{1,2})일/.exec(a), u = /화면 요소 「([^」]{1,80})」/.exec(a);
+  const mo = d ? +d[1] : 0, da = d ? +d[2] : 0;
+  return {v: m ? new THREE.Vector3(+m[1], +m[2], +m[3]) : null, day: mo >= 1 && mo <= 12 && da >= 1 && da <= 31 ? D(mo, Math.min(da, ML[(mo + 9) % 12])) : null, ui: u ? u[1] : null};
+}
+const UISEL = '[data-cmt], button, input, #theme, nav';
+function uiName(el) {
+  if (el.dataset.cmt) return el.dataset.cmt;
+  const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), txt = own || el.textContent.trim();
+  if (el.closest('#nowL')) return ('볼거리 ' + txt).slice(0, 60);
+  const g = el.closest('.grp[aria-label]');
+  if (el.tagName === 'BUTTON' && g) return (g.getAttribute('aria-label') + ' ' + txt).slice(0, 60);
+  return (el.getAttribute('aria-label') || txt || '화면').slice(0, 60);
+}
+function uiFind(name) { for (const el of document.querySelectorAll(UISEL)) if (el.getClientRects().length && uiName(el) === name) return el; return null; }
+
+// ------------------------------------------------------------------ comments (claude.ai shell) with 3D pins
+let CM = null, CMA = null, cmState = 'none', cmMode = false, cmThreads = [], cmComposer = null, cmSig = '', cmT = 0, pickFor = null;
+function proj(v) { pv.copy(v).project(cam); if (pv.z > 1 || Math.abs(pv.x) > 1 || Math.abs(pv.y) > 1) return null; return {x: (pv.x + 1) / 2 * innerWidth + scrollX, y: (1 - pv.y) / 2 * innerHeight + scrollY}; }
+function elPt(name) { const el = uiFind(name); if (!el) return null; const r = el.getBoundingClientRect(); return {x: r.left + r.width / 2 + scrollX, y: r.top + Math.min(r.height / 2, 18) + scrollY}; }
+function cmPlace(force) {
+  if (!CMA) return;
+  cam.updateMatrixWorld();
+  const sig = [cam.position.x, cam.position.y, cam.position.z, cam.quaternion.x, cam.quaternion.y, cam.quaternion.z, cam.fov, innerWidth, innerHeight].map(n => n.toFixed(3)).join();
+  if (!force && sig === cmSig) return; cmSig = sig;
+  const map = {};
+  for (const t of cmThreads) map[t.id] = t.v ? proj(t.v) : t.ui ? elPt(t.ui) : null;
+  if (cmComposer) map.composer = proj(cmComposer);
+  try { CMA.placed(map); } catch (e) {}
+}
+function cmFail(e) {
+  const c = e && e.code;
+  if (['forbidden', 'not_granted', 'capability_disabled', 'capability_removed', 'unavailable'].includes(c)) { CM = CMA = null; cmState = 'none'; cmMode = false; openFb(); return; }
+  showHint(c === 'rate_limited' ? '잠시 뒤에 다시 해 주세요.' : '의견 창을 열지 못했어요. 잠시 뒤 다시 눌러 주세요.', 3500);
+}
+function compose(anchor, at, label, v) {
+  if (!CMA) return;
+  setPlay(false); controls.autoRotate = false; cmComposer = v || null;
+  CMA.compose(fitA(anchor), at, {label: label.slice(0, 40)}).then(r => {
+    if (!r || !r.opened) { cmComposer = null; showHint('한 번 더 누르면 의견 창이 열려요.', 2500); } else cmPlace(true);
+  }).catch(e => { cmComposer = null; cmFail(e); });
+}
+const composeSpot = (h, at) => compose(spotAnchor(h), at, h.place + ' · ' + dateTxt(day), h.v.clone());
+function composeAll() { const [x, z] = lookAt(); compose(`화면 전체 · ${dateTxt(day)} · ${viewTxt()} · ${nearLabel(x, z)}을 보던 중${propOn ? '' : ' · 제안 식재 끔'}`, $('fbB'), '화면 전체 · ' + dateTxt(day)); }
+const cmReady = (async () => {
+  const c = window.claude; if (!c || typeof c.use !== 'function') return;
+  cmState = 'pending';
+  try { CM = await c.use('comments'); } catch (e) { CM = null; }
+  if (CM && typeof CM.customAnchors === 'function') {
+    try {
+      CMA = await CM.customAnchors({
+        mode: on => { cmMode = on; if (on) { controls.autoRotate = false; endPick(); cmPlace(true); } else cmThreads = []; cv.style.cursor = on ? 'crosshair' : ''; },
+        threads: list => { cmThreads = (list || []).map(t => ({id: t.id, ...parseAnchor(t.anchor)})); cmPlace(true); },
+        reveal: id => { const t = cmThreads.find(x => x.id === id); if (!t) return; if (t.day !== null) { setPlay(false); setDay(t.day); } if (t.v) goSpot({x: t.v.x, z: t.v.z}); },
+        composing: open => { if (!open) cmComposer = null; cmPlace(true); },
+        move: (id, at) => { const h = pickAt(at.x - scrollX, at.y - scrollY); return h ? {anchor: spotAnchor(h), at, label: h.place} : null; }
+      });
+    } catch (e) { CMA = null; }
+  }
+  cmState = CM ? 'on' : 'none';
+})();
+
+// ------------------------------------------------------------------ pick bar, canvas clicks
+function startPick(f) {
+  pickFor = f; setPlay(false); controls.autoRotate = false;
+  $('pickAll').textContent = f === 'cm' ? '화면 전체에 대해' : '지금 보는 곳으로';
+  $('pick').classList.add('on'); $('hint').style.opacity = 0; hintT = 0; cv.style.cursor = 'crosshair'; layoutUI();
+}
+function endPick() { pickFor = null; $('pick').classList.remove('on'); if (!cmMode) cv.style.cursor = ''; }
+$('pickX').addEventListener('click', () => { const f = pickFor; endPick(); if (f === 'fb') openFb(); });
+$('pickAll').addEventListener('click', () => { const f = pickFor; endPick(); if (f === 'cm') composeAll(); else { fbSpot = null; openFb(); } });
+function spotDone(h, at) { const f = pickFor; endPick(); if (f === 'fb') { fbSpot = h; openFb(); } else composeSpot(h, at); }
+let pdown = null;
+cv.addEventListener('dblclick', e => {
+  if (mode !== 'fly' || pickFor || cmMode) return;
+  const h = pickAt(e.clientX, e.clientY); if (!h) return;
+  controls.autoRotate = false; const off = cam.position.clone().sub(controls.target), L = off.length(), nL = Math.max(controls.minDistance, Math.min(L * 0.5, 160)), q1 = h.v.clone();
+  tween = {t0: performance.now(), d: 700, p0: cam.position.clone(), p1: q1.clone().addScaledVector(off, nL / L), q0: controls.target.clone(), q1};
+});
+cv.addEventListener('pointerdown', e => { pdown = {x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId}; });
+cv.addEventListener('pointerup', e => {
+  const p = pdown; pdown = null;
+  if (!p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8 || performance.now() - p.t > 1200) return;
+  if (!pickFor && !(cmMode && CMA)) return;
+  const h = pickAt(e.clientX, e.clientY);
+  if (!h) { showHint('땅이나 나무, 건물 위를 눌러 주세요.', 2500); return; }
+  spotDone(h, {x: e.clientX + scrollX, y: e.clientY + scrollY});
+});
+const quiet = t => t.closest('#tour, #pick, dialog') || t === cv;
+document.addEventListener('pointerdown', e => { const t = e.target; if (cmMode && CMA && t instanceof Element && !quiet(t) && t.closest(UISEL)) { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('click', e => {
+  const t = e.target; if (!(t instanceof Element) || quiet(t) || !(pickFor || (cmMode && CMA))) return;
+  if (t.closest('#mini')) {
+    e.preventDefault(); e.stopPropagation();
+    const r = mini.getBoundingClientRect(), x = MX0 + (e.clientX - r.left) / r.width * (MX1 - MX0), z = MZ0 + (e.clientY - r.top) / r.height * (MZ1 - MZ0);
+    spotDone({v: new THREE.Vector3(x, H(x, z), z), place: nearLabel(x, z)}, {x: e.pageX, y: e.pageY}); return;
+  }
+  if (pickFor) return;
+  const el = t.closest(UISEL); if (!el) return;
+  e.preventDefault(); e.stopPropagation();
+  const name = uiName(el); compose(`화면 요소 「${name}」 · ${dateTxt(day)} · ${viewTxt()}`, {x: e.pageX, y: e.pageY}, name);
+}, true);
+
+// ------------------------------------------------------------------ feedback without the claude.ai shell (GitHub issue / copy)
+const REPO = 'https://github.com/happytosky-beep/dong-vote';
+let fbSpot = null;
+function browserTxt() {
+  const u = navigator.userAgent, m = (re, n) => { const r = re.exec(u); return r ? n + ' ' + r[1] : null; };
+  const b = (/KAKAOTALK/i.test(u) ? '카카오톡 브라우저' : null) || m(/SamsungBrowser\/(\d+)/, '삼성 인터넷') || m(/NAVER\(inapp[^)]*\)|Whale\/(\d+)/, '네이버 웨일') || m(/Edg\/(\d+)/, 'Edge') || m(/Firefox\/(\d+)/, 'Firefox') || m(/Chrome\/(\d+)/, 'Chrome') || m(/Version\/(\d+)[\d.]* .*Safari/, 'Safari') || '브라우저 알 수 없음';
+  const os = /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : '';
+  return `${innerWidth}×${innerHeight} · ${b}${os ? ' · ' + os : ''}`;
+}
+function fbCtx() {
+  const h = fbSpot, [x, z] = lookAt();
+  const where = h ? `${h.place} (찍은 곳 x=${f1(h.v.x)}, z=${f1(h.v.z)})` : `${nearLabel(x, z)} (보던 곳 x=${f1(x)}, z=${f1(z)})`;
+  const c = [['날짜', dateTxt(day)], ['위치', where], ['보기', viewTxt()], ['경계 띠 제안 식재', propOn ? '켜짐' : '꺼짐']];
+  if ($('fbI').checked) c.push(['화면·브라우저', browserTxt()]);
+  return c;
+}
+const fbKind = () => (document.querySelector('input[name=fbk]:checked') || {}).value || '의견';
+function fbUpdate() {
+  const txt = $('fbT').value.trim(), ctx = fbCtx();
+  $('fbW').textContent = ctx.slice(0, 3).map(c => c[1]).join(' · ');
+  $('fbP').textContent = fbSpot ? '위치 다시 찍기' : '3D에서 위치 찍기';
+  const title = `[3D 조경] ${fbKind()}: ${txt.split('\n')[0].slice(0, 50) || '(내용을 적어 주세요)'}`;
+  const body = `**내용**\n${txt}\n\n**상황**\n${ctx.map(([a, b]) => `- ${a}: ${b}`).join('\n')}\n\n_3D 조경 페이지의 의견·버그 버튼으로 썼어요._`;
+  $('fbG').href = `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+}
+function openFb() { fbUpdate(); $('fbOk').textContent = ''; const d = $('fb'); if (!d.open) d.showModal(); $('fbT').focus(); }
+$('fb').addEventListener('input', fbUpdate);
+$('fbI').addEventListener('change', fbUpdate);
+$('fbX').addEventListener('click', () => $('fb').close());
+$('fbP').addEventListener('click', () => { $('fb').close(); startPick('fb'); });
+const needText = () => { if ($('fbT').value.trim()) return false; $('fbOk').textContent = '내용을 먼저 적어 주세요.'; $('fbT').focus(); return true; };
+$('fbG').addEventListener('click', e => { if (needText()) { e.preventDefault(); return; } fbUpdate(); $('fbOk').textContent = '새 창에 GitHub 이슈 쓰기 화면이 열렸어요. 「Create」를 눌러야 올라가요.'; });
+$('fbC').addEventListener('click', async () => {
+  if (needText()) return;
+  const s = `[3D 조경 ${fbKind()}]\n${$('fbT').value.trim()}\n\n${fbCtx().map(([a, b]) => `${a}: ${b}`).join('\n')}`;
+  let ok = false;
+  try { await navigator.clipboard.writeText(s); ok = true; } catch (e) {}
+  if (!ok) { const ta = document.createElement('textarea'); ta.value = s; ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; $('fb').appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); }
+  $('fbOk').textContent = ok ? '복사했어요. 링크를 보내 준 분께 카카오톡이나 문자로 붙여 넣어 보내 주세요.' : '복사하지 못했어요. 내용을 길게 눌러 직접 복사해 주세요.';
+});
+$('fbB').addEventListener('click', async () => {
+  if (cmState === 'pending') { showHint('의견 기능을 준비하고 있어요…', 2000); await Promise.race([cmReady, new Promise(r => setTimeout(r, 4000))]); }
+  if (CMA) { startPick('cm'); return; }
+  if (CM) { try { const r = await CM.openComposer({element: cv}); if (!r || !r.opened) showHint('한 번 더 누르면 의견 창이 열려요.', 2500); } catch (e) { cmFail(e); } return; }
+  openFb();
+});
+
+// ------------------------------------------------------------------ guided tour
+const TKEY = 'land3d_tour_v1';
+const TOUR = [
+  {t: '3D 조경 둘러보기', d: '조경 설계도면으로 세운 단지 모형이에요. 시간 막대로 1년을 흘려 보며 나무마다 새잎, 꽃, 단풍, 눈이 어떻게 바뀌는지 볼 수 있어요. 기능을 하나씩 짚어 드릴게요.'},
+  {s: '.tlw', t: '시간 막대 · 3월 → 이듬해 2월', d: '끌면 그날 모습으로 바뀌어요. 새잎과 꽃, 열매, 단풍, 낙엽, 눈, 해 높이와 그림자 길이가 날짜를 따라가요. 막대 위 ‘오늘’ 표시가 오늘 날짜예요.'},
+  {s: '#playB', t: '1년 재생', d: '누르면 하루하루 흘러가요. 1년이 1분쯤 걸려요. 막대를 끌면 멈춰요.'},
+  {s: '.grp[aria-label="계절"]', t: '계절 버튼', d: '봄·여름·가을·겨울 대표 날짜(4월 6일, 7월 12일, 11월 2일, 1월 12일)로 바로 가요.'},
+  {s: '#theme', t: '계절 테마와 볼거리', d: '고른 날짜의 계절 이야기와 그날 피는 꽃, 물든 나무를 보여 줘요. 볼거리를 누르면 그 나무가 모인 곳으로 날아가요.'},
+  {s: '[data-m="fly"]', t: '하늘에서 보기', d: () => touch ? '한 손가락으로 끌면 지도처럼 옮겨지고, 두 손가락으로 벌리거나 오므리면 확대·축소, 두 손가락을 함께 움직이면 돌려요. 두 번 누르면 그곳으로 다가가요.' : '끌면 지도처럼 옮겨지고, 휠로 확대·축소해요. 오른쪽 끌기나 Shift+끌기로 돌리고, 두 번 누르면 그곳으로 다가가요. W·A·S·D로도 옮겨요.'},
+  {s: '.grp[aria-label="보는 방법"]', t: '걷기 · 비행기', d: () => touch ? '걷기는 사람 눈높이로, 비행기는 단지 위를 날아요. 왼쪽 아래 동그라미로 움직이고(비행기는 좌우가 방향, 위아래가 높이), 옆에 나오는 − + 버튼으로 속도를 바꿔요.' : '걷기는 사람 눈높이로 W·A·S·D나 화살표로 걸어요. 비행기는 보는 쪽으로 날며 ←→로 방향, ↑↓로 높이를 바꿔요. 옆에 나오는 − + 버튼으로 속도를 바꿔요.'},
+  {s: '.grp[aria-label="가 보기"]', t: '가 보기', d: '경계 띠 구간 A·B·C·E·G, 304동 4층 창, 동쪽 입구로 바로 가요. 구간을 고르면 식재와 계절 설명 카드가 떠요.'},
+  {s: '#propB', t: '경계 띠 제안 식재', d: '남쪽 경계 띠에 제안한 식물을 켜고 꺼요. 끄면 지금 모습과 비교할 수 있어요.'},
+  {s: '#miniw', t: '미니맵과 확대·축소', d: '단지 전체 지도예요. 누르면 그 자리로 가고, 빨간 화살표가 지금 보는 방향이에요. 옆의 + − 버튼으로 확대·축소해요.', pad: 46},
+  {s: '#fbB', t: '의견·버그 남기기', d: () => CMA ? '누른 뒤 3D 화면에서 위치를 찍으면 그 자리에 의견을 남겨요. 날짜와 위치가 함께 적히고, 남긴 의견은 핀으로 보여요.' : '이상하게 보이는 곳이나 고쳤으면 하는 점을 남겨요. 3D 화면에서 위치를 찍으면 날짜와 위치가 함께 적혀요.'},
+  {s: '#tourB', t: '안내 다시 보기', d: '이 안내는 ‘사용법’으로 언제든 다시 볼 수 있어요. 기능 목록과, 도면에서 가져온 것·어림한 것은 위쪽 ‘기능과 만든 방법’에 있어요.'}
+];
+let tourOn = false, tourI = 0;
+{ const dd = $('tourD'); for (let i = 0; i < TOUR.length; i++) dd.appendChild(document.createElement('i')); }
+function tourShow(i) {
+  tourI = Math.max(0, Math.min(TOUR.length - 1, i)); const s = TOUR[tourI];
+  $('tourN').textContent = `${tourI + 1} / ${TOUR.length}`; $('tourT').textContent = s.t; $('tourP').textContent = typeof s.d === 'function' ? s.d() : s.d;
+  [...$('tourD').children].forEach((e, k) => e.classList.toggle('on', k === tourI));
+  $('tourPrev').style.visibility = tourI ? 'visible' : 'hidden';
+  $('tourNext').textContent = tourI === TOUR.length - 1 ? '시작하기' : '다음';
+  const el = s.s && document.querySelector(s.s), sc = el && el.closest('.btns, .now');
+  if (sc && sc.scrollWidth > sc.clientWidth) { const er = el.getBoundingClientRect(), sr = sc.getBoundingClientRect(); sc.scrollLeft += (er.left + er.width / 2) - (sr.left + sr.width / 2); }
+  requestAnimationFrame(tourPos);
+}
+function tourPos() {
+  if (!tourOn) return;
+  const s = TOUR[tourI], el = s.s && document.querySelector(s.s), hole = $('tourH'), card = $('tourC'), W = innerWidth, Hh = innerHeight, p = 6, pl_ = s.pad || 0;
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  let r = el && el.getClientRects().length ? el.getBoundingClientRect() : null, top, left;
+  if (r) {
+    const L = Math.max(4, r.left - p - pl_), T = Math.max(4, r.top - p), R = Math.min(W - 4, r.right + p), B = Math.min(Hh - 4, r.bottom + p);
+    Object.assign(hole.style, {left: L + 'px', top: T + 'px', width: (R - L) + 'px', height: (B - T) + 'px'}); hole.classList.remove('c');
+    if (Hh - B >= ch + 22) top = B + 12; else if (T >= ch + 22) top = T - 12 - ch; else top = Math.max(12, (Hh - ch) / 2);
+    left = Math.min(Math.max(12, (L + R) / 2 - cw / 2), W - cw - 12);
+  } else {
+    Object.assign(hole.style, {left: W / 2 + 'px', top: Hh / 2 + 'px', width: '0px', height: '0px'}); hole.classList.add('c');
+    top = (Hh - ch) / 2; left = (W - cw) / 2;
+  }
+  card.style.top = Math.round(top) + 'px'; card.style.left = Math.round(left) + 'px';
+}
+function tourStart() {
+  endPick(); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  tourOn = true; $('tour').hidden = false; $('hint').style.opacity = 0; hintT = 0; tourShow(0); $('tourNext').focus();
+}
+function tourEnd() { tourOn = false; $('tour').hidden = true; try { localStorage.setItem(TKEY, '1'); } catch (e) {} cv.focus({preventScroll: true}); }
+$('tourNext').addEventListener('click', () => tourI < TOUR.length - 1 ? tourShow(tourI + 1) : tourEnd());
+$('tourPrev').addEventListener('click', () => tourShow(tourI - 1));
+$('tourS').addEventListener('click', tourEnd);
+$('tourB').addEventListener('click', tourStart);
+$('tourB2').addEventListener('click', tourStart);
+addEventListener('resize', () => { if (tourOn) tourPos(); });
+addEventListener('keydown', e => {
+  if (tourOn) {
+    if (e.code === 'Escape') { e.preventDefault(); tourEnd(); }
+    else if (e.code === 'ArrowRight') tourI < TOUR.length - 1 ? tourShow(tourI + 1) : tourEnd();
+    else if (e.code === 'ArrowLeft') tourShow(tourI - 1);
+    else if (e.code === 'Tab') { const f = [...$('tourC').querySelectorAll('button')].filter(b => b.style.visibility !== 'hidden'), k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+    else if (e.code === 'Enter' || e.code === 'Space') return;
+    e.stopPropagation(); return;
+  }
+  if (pickFor && e.code === 'Escape') { e.stopPropagation(); const f = pickFor; endPick(); if (f === 'fb') openFb(); }
+}, true);
+
 setProp(true); applyDay(day); updateTheme(true);
 window.__setDay = t => { setPlay(false); setDay(t); };
 window.__D = D; window.__perf = () => { const t0 = performance.now(); for (let i = 0; i < 10; i++) applyDay(100 + i); return (performance.now() - t0) / 10; };
 bump(100);
-requestAnimationFrame(t => { last = t; $('load').style.display = 'none'; resize(); showHint('아래 시간 막대를 끌거나 ▶를 누르면 3월부터 이듬해 2월까지 1년이 흘러요.', 7000); requestAnimationFrame(step); });
+requestAnimationFrame(t => { last = t; $('load').style.display = 'none'; resize(); let seen = null; try { seen = localStorage.getItem(TKEY); } catch (e) {} if (seen !== '1' && !/notour/.test(location.search + location.hash)) setTimeout(tourStart, 700); else showHint('아래 시간 막대를 끌거나 ▶를 누르면 3월부터 이듬해 2월까지 1년이 흘러요.', 7000); requestAnimationFrame(step); });
 window.__ready = true;
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(!window.__ready&&l&&l.style.display!=='none'){l.firstElementChild.textContent='3D 화면 도구를 아직 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 보세요.';}},25000);</script>
