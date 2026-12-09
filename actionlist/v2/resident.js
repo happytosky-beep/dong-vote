@@ -32,7 +32,7 @@
   body.res-on #out,body.res-on .bar,body.res-on .chips,body.res-on #kpis,body.res-on .fab,body.res-on main>.acts{display:none!important}
   #res{display:none}body.res-on #res,body.gate-on #res{display:block}
   body.gate-on main>*:not(#res):not(.installbar),body.gate-on .fab,body.gate-on #xlsxBtn,body.gate-on #sync{display:none!important}
-  body.role-resident .tab[data-v=plan],body.role-resident .tab[data-v=list],body.role-resident .tab[data-v=contact],body.role-resident .tab[data-v=owner],
+  body.role-resident .tab[data-v=list],body.role-resident .tab[data-v=contact],body.role-resident .tab[data-v=owner],
   body.role-resident #kpis,body.role-resident .bar,body.role-resident .chips,body.role-resident #xlsxBtn,body.role-resident main>.acts{display:none!important}
   @media (max-width:640px){
     html body header .hrow{flex-direction:column;align-items:stretch;gap:12px}
@@ -60,6 +60,7 @@
   .rcode code{display:block;font-size:20px;letter-spacing:.18em;margin:4px 0 8px;font-weight:700}
   #plan{display:none}body.plan-on #plan{display:block}
   body.plan-on #out,body.plan-on .bar,body.plan-on .chips,body.plan-on #kpis,body.plan-on .fab,body.plan-on main>.acts{display:none!important}
+  .planbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
   #plan iframe{width:100%;border:1px solid var(--line);border-radius:12px;background:#fff;min-height:70vh}
   .rcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
   .ralias{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
@@ -329,27 +330,38 @@
     finally { busy = false; }
   });
 
-  /* ---------- 운영안 (동대표 전용, 서버에서 받아옴) ---------- */
+  /* ---------- 운영안: 동대표 = 비공개 드라이브의 전체 운영안 · 입주민 = 공개 운영 안내(guide.html) ---------- */
   const planEl = document.createElement("section"); planEl.id = "plan"; root.parentNode.insertBefore(planEl, root.nextSibling);
-  let planLoaded = false;
-  async function showPlan() {
-    if (planLoaded) return;
-    planEl.innerHTML = `<div class="rcard"><div class="sub">운영안 불러오는 중…</div></div>`;
-    try {
-      const r = await api({ action: "plan_get", pin: getPin() });
-      if (!r.html) { planEl.innerHTML = `<div class="rcard"><div class="sub">운영안이 아직 등록되지 않았어요.</div></div>`; return; }
-      const html = r.html.replace(/href="\.\/"/g, 'href="' + REDIRECT + '" target="_top"');
-      planEl.innerHTML = `<iframe title="운영안" sandbox="allow-same-origin allow-top-navigation-by-user-activation allow-popups"></iframe>`;
-      const fr = planEl.querySelector("iframe"); fr.srcdoc = html;
-      fr.onload = () => { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 20) + "px"; } catch (e) {} };
-      planLoaded = true;
-    } catch (e) { planEl.innerHTML = `<div class="rcard"><div class="sub">운영안은 동대표만 볼 수 있어요. (${esc(e.message)})</div></div>`; }
+  const GUIDE = "guide.html?v=1";
+  let planMode = "board", planHtml = null;
+  function planFrame(src, doc) {
+    const fr = document.createElement("iframe"); fr.title = "운영안";
+    fr.setAttribute("sandbox", "allow-same-origin allow-top-navigation-by-user-activation allow-popups");
+    fr.onload = () => { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 20) + "px"; } catch (e) {} };
+    if (doc != null) fr.srcdoc = doc; else fr.src = src;
+    return fr;
   }
+  async function showPlan() {
+    const board = window.ROLE === "board", want = board ? planMode : "guide";
+    if (planEl.dataset.shown === want) return;
+    planEl.dataset.shown = want;
+    const bar = board ? `<div class="planbar"><button class="b ${want === "board" ? "pri" : ""}" data-plan="board">📋 동대표용 운영안</button><button class="b ${want === "guide" ? "pri" : ""}" data-plan="guide">👀 입주민 화면</button></div>` : "";
+    if (want === "guide") { planEl.innerHTML = bar; planEl.append(planFrame(GUIDE)); return; }
+    planEl.innerHTML = bar + `<div class="rcard"><div class="sub">운영안 불러오는 중…</div></div>`;
+    try {
+      if (planHtml === null) { const r = await api({ action: "plan_get", pin: getPin() }); planHtml = r.html ? r.html.replace(/href="\.\/"/g, 'href="' + REDIRECT + '" target="_top"') : ""; }
+      if (planEl.dataset.shown !== "board") return;            // 그사이 입주민 화면으로 바꿈
+      if (!planHtml) { planEl.innerHTML = bar + `<div class="rcard"><div class="sub">운영안이 아직 등록되지 않았어요.</div></div>`; return; }
+      planEl.innerHTML = bar; planEl.append(planFrame(null, planHtml));
+    } catch (e) { planEl.dataset.shown = ""; planEl.innerHTML = bar + `<div class="rcard"><div class="sub">운영안을 불러오지 못했어요. (${esc(e.message)})</div></div>`; }
+  }
+  planEl.addEventListener("click", e => { const b = e.target.closest("[data-plan]"); if (!b) return; planMode = b.dataset.plan === "guide" ? "guide" : "board"; showPlan(); });
 
   /* ---------- 탭 연결 ---------- */
   const prevRender = window.render;
   window.render = function () {
-    const on = view === "resident", pl = view === "plan" && window.ROLE === "board";
+    const on = view === "resident", pl = view === "plan" && !!window.ROLE;
+    const pt = document.querySelector('.tab[data-v="plan"]'); if (pt) pt.textContent = window.ROLE === "board" ? "📋 운영안" : "📘 운영 안내";
     document.body.classList.toggle("res-on", on);
     document.body.classList.toggle("plan-on", pl);
     if (pl) { document.body.classList.remove("mtg-on"); showPlan(); return; }
