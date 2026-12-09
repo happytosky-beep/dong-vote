@@ -548,7 +548,7 @@ async function load(){
   if(!getPin()&&!resToken()){setRole("");if(window.showGate)window.showGate();return;}
   try{
     const j=await api({action:"data",pin:getPin(),token:resToken()});
-    setRole(j.role);
+    setRole(j.role);window.VERIFY=!!j.verify;
     items=j.items||[];opinions=j.opinions||[];window.PUB_MINUTES=j.minutes||[];window.HELD=j.held||null;
     const d=new Date();$("#sync").textContent=`· ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")} 불러옴`;render();
   }catch(e){
@@ -560,7 +560,7 @@ load();
 setInterval(()=>{if(!document.hidden&&window.ROLE&&!$("#edit").classList.contains("on"))load();},60000);
 </script>
 <script src="../minutes.js?v=9"></script>
-<script src="resident.js?v=9"></script>
+<script src="resident.js?v=10"></script>
 <script src="faq.js?v=1"></script>
 <script src="land3d.js?v=1"></script>
 <script src="pwa.js?v=1"></script>

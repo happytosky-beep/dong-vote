@@ -13,11 +13,13 @@
   let adminList = null, busy = false;
   const STATUS = { none: "인증 신청 전", pending: "⏳ 승인 대기 중", approved: "✅ 인증된 입주민", rejected: "↩ 반려됨", revoked: "⛔ 인증 취소됨" };
   const gated = () => document.body.classList.contains("gate-on");
-  const ROLE_NAME = { resident: "입주민", board: "동대표", office: "관리사무소" };
-  const roleBadge = r => r === "board" ? ` <span class="rbadge approved">🏛 동대표</span>` : r === "office" ? ` <span class="rbadge approved">🏢 관리사무소</span>` : "";
+  const ROLE_NAME = { resident: "입주민", board: "동대표", office: "관리사무소", verify: "인증 도우미" };
+  const roleBadge = r => r === "board" ? ` <span class="rbadge approved">🏛 동대표</span>` : r === "office" ? ` <span class="rbadge approved">🏢 관리사무소</span>` : r === "verify" ? ` <span class="rbadge approved">🔑 인증 도우미</span>` : "";
   const who = x => (x.reqRole === "office" || x.role === "office") ? `관리사무소 ${esc(x.title || "")}` : `${esc(x.dong)}동 ${esc(x.ho)}호`;
   let applyRole = "resident";
   const admin = () => (typeof isAdmin === "function" ? isAdmin() : !!getPin());
+  // 인증 도우미: 회장이 맡긴 입주민 — 대기 중인 입주민 신청만 보고 승인·반려 (서버가 data 응답의 verify로 알려 줌)
+  const verifier = () => !admin() && (window.VERIFY === true || (me && me.status === "approved" && me.role === "verify"));
 
   /* ---------- 스타일·영역 ---------- */
   const css = `
@@ -158,7 +160,7 @@
       const s = me.status || "none";
       h = `<div class="rcard"><h3>🏠 ${esc(me.alias || me.nickname || "입주민")}님 <span class="rbadge ${esc(s)}">${STATUS[s] || s}</span>${roleBadge(me.role)}</h3>
         ${aliasHtml()}
-        ${s === "approved" ? `<div class="sub">${who(me)} · ${me.role ? "전체 화면을 쓸 수 있어요." : "입주민 전용 기능을 쓸 수 있어요."}</div>` : ""}
+        ${s === "approved" ? `<div class="sub">${who(me)} · ${me.role === "board" || me.role === "office" ? "전체 화면을 쓸 수 있어요." : me.role === "verify" ? "입주민 기능을 쓰고, 아래에서 입주민 인증 신청을 승인·반려해요." : "입주민 전용 기능을 쓸 수 있어요."}</div>` : ""}
         ${s === "pending" ? `<div class="sub">${who(me)} · <b>${ROLE_NAME[me.reqRole] || "입주민"}</b>(으)로 신청했어요. ${me.reqRole && me.reqRole !== "resident" ? "회장(편집 비밀번호 보유자)이" : "입대의가"} 확인한 뒤 승인해요.</div>` : ""}
         ${s === "rejected" || s === "revoked" ? `<div class="sub">사유: ${esc(me.reason || "-")} · 내용을 확인하고 다시 신청해 주세요.</div>` : ""}
         <div class="rrow"><button class="b" data-a="refresh">상태 새로고침</button><button class="b" data-a="logout">로그아웃</button><button class="b danger" data-a="leave">인증 정보 삭제(탈퇴)</button></div></div>
@@ -166,8 +168,9 @@
     }
     if (gated() && !(me && me.status === "approved")) h += `<details class="rcard"><summary class="sub">🔑 회장 전용 · 편집 비밀번호로 들어가기</summary>
         <label>편집 비밀번호</label><input id="rPin" type="password" autocomplete="current-password"><div class="rrow"><button class="b" data-a="pinIn">들어가기</button></div></details>`;
-    root.innerHTML = h + `<div id="rMsg">${lastMsg ? `<div class="note">${esc(lastMsg)}</div>` : ""}</div>` + (admin() && !gated() ? adminHtml() : "");
-    if (admin() && !gated() && adminList === null) loadAdmin();
+    const adm = (admin() || verifier()) && !gated();
+    root.innerHTML = h + `<div id="rMsg">${lastMsg ? `<div class="note">${esc(lastMsg)}</div>` : ""}</div>` + (adm ? adminHtml() : "");
+    if (adm && adminList === null) loadAdmin();
   }
   function aliasHtml() {
     if (!me || !me.alias) return `<div class="ralias"><span class="sub">🙂 닉네임은 다음 로그인 때 자동으로 만들어져요.</span> <button class="b" data-a="aliasRandom">지금 만들기</button></div>`;
@@ -208,8 +211,10 @@
       <div class="sub">이 코드를 아는 사람은 카카오 로그인 후 바로 동대표·관리사무소 화면으로 들어와요. 단톡방이 아니라 해당하는 분에게만 따로 전해 주세요. 새로 만들면 예전 코드는 바로 못 써요(이미 가입한 분은 그대로).</div>
       ${codeInfo === null ? `<div class="sub" style="margin-top:8px">불러오는 중…</div>` : `<div class="rcodes">${["board", "office"].map(k => `<div class="rcode"><span class="sub">${k === "board" ? "🏛 동대표" : "🏢 관리사무소"}</span>
         <code>${codeInfo[k] ? esc(codeInfo[k]) : "—"}</code><button class="b" data-a="regen" data-r="${k}">${codeInfo[k] ? "새 코드 만들기" : "코드 만들기"}</button></div>`).join("")}</div>`}</div>` : "";
-    return codes + `<div class="rcard"><h3>🔑 입주민 승인 (입대의)</h3>
-      <div class="sub">사진과 신청 내용을 대조해 승인하세요. 승인·반려하면 사진은 바로 삭제돼요. 동대표·관리사무소 신청은 편집 비밀번호로 들어온 분만 승인할 수 있어요.</div>
+    const vo = verifier();
+    return codes + `<div class="rcard"><h3>🔑 입주민 승인 (${vo ? "인증 도우미" : "입대의"})</h3>
+      <div class="sub">${vo ? "회장이 맡긴 인증 도우미 화면이에요. 신청한 동·호수와 관리비 고지서 사진을 대조해 승인하거나 반려해 주세요. 처리하면 사진은 바로 삭제되고, 누가 처리했는지 기록돼요. <b>사진 속 정보는 캡처하거나 다른 곳에 옮기지 마세요.</b>"
+        : "사진과 신청 내용을 대조해 승인하세요. 승인·반려하면 사진은 바로 삭제돼요. 동대표·관리사무소 신청은 편집 비밀번호로 들어온 분만 승인할 수 있어요."}</div>
       ${adminList === null ? `<div class="sub" style="margin-top:8px">불러오는 중…</div>` : ""}
       ${adminList && !pend.length ? `<div class="sub" style="margin-top:8px">대기 중인 신청이 없어요.</div>` : ""}
       ${pend.map(x => { const need = (x.reqRole || "resident") !== "resident" && !getPin(); return `<div class="rapp"><b>${who(x)}</b> <span class="rbadge ${x.reqRole && x.reqRole !== "resident" ? "pending" : ""}">${ROLE_NAME[x.reqRole] || "입주민"} 신청</span> <span class="sub">· ${esc(x.nickname || "")} · 신청 ${esc(String(x.appliedAt).slice(0, 10))}</span>
@@ -218,9 +223,9 @@
           <input placeholder="반려 사유 (예: 동·호수 불일치)" data-r="${esc(x.key)}" style="flex:1;min-width:160px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit">
           <button class="b danger" data-a="reject" data-k="${esc(x.key)}">반려</button></div></div>`; }).join("")}
       ${done.length ? `<details style="margin-top:10px"><summary class="sub">처리된 입주민 ${done.length}명</summary>
-        ${done.map(x => `<div class="rapp" style="font-size:13px">${who(x)} · ${esc(x.nickname || "")} · ${STATUS[x.status] || x.status}${x.reason ? " (" + esc(x.reason) + ")" : ""}
+        ${done.map(x => `<div class="rapp" style="font-size:13px">${who(x)} · ${esc(x.nickname || "")} · ${STATUS[x.status] || x.status}${x.reason ? " (" + esc(x.reason) + ")" : ""}${x.decidedBy ? ` <span class="sub">· 처리: ${esc(x.decidedBy)}</span>` : ""}
           ${roleBadge(x.role)}
-          ${x.status === "approved" && getPin() ? ` <select data-rolesel="${esc(x.key)}" style="padding:3px 6px;font-size:12px;border-radius:8px;background:var(--bg2);color:var(--ink);border:1px solid var(--line)">${["", "board", "office"].map(v => `<option value="${v}" ${(x.role || "") === v ? "selected" : ""}>${v ? ROLE_NAME[v] : "입주민"} 권한</option>`).join("")}</select>` : ""}
+          ${x.status === "approved" && getPin() ? ` <select data-rolesel="${esc(x.key)}" style="padding:3px 6px;font-size:12px;border-radius:8px;background:var(--bg2);color:var(--ink);border:1px solid var(--line)">${["", "verify", "board", "office"].map(v => `<option value="${v}" ${(x.role || "") === v ? "selected" : ""}>${v ? ROLE_NAME[v] : "입주민"} 권한</option>`).join("")}</select>` : ""}
           ${x.status === "approved" ? ` <button class="b" data-a="revoke" data-k="${esc(x.key)}" style="padding:3px 8px;font-size:12px">인증 취소</button>` : ""}</div>`).join("")}</details>` : ""}
       <div class="rrow"><button class="b" data-a="adminReload">새로고침</button></div></div>`;
   }
@@ -241,7 +246,7 @@
   root.addEventListener("change", async e => {
     if (e.target.name === "rRole") { applyRole = e.target.value; photoData = ""; paint(); return; }
     if (e.target.dataset && e.target.dataset.rolesel) {
-      try { await api({ action: "res_role", pin: getPin(), key: e.target.dataset.rolesel, role: e.target.value }); adminList = null; paint(); msg(`권한을 「${e.target.value ? ROLE_NAME[e.target.value] : "입주민"}」(으)로 바꿨어요. 그분이 다시 로그인하면 반영돼요.`); }
+      try { await api({ action: "res_role", pin: getPin(), key: e.target.dataset.rolesel, role: e.target.value }); adminList = null; paint(); msg(e.target.value === "verify" ? "「인증 도우미」로 맡겼어요. 그분이 라운지를 새로고침하면 🏠 입주민 탭에 승인 목록이 생겨요. 입주민 신청 승인·반려만 할 수 있어요." : `권한을 「${e.target.value ? ROLE_NAME[e.target.value] : "입주민"}」(으)로 바꿨어요. 그분이 다시 로그인하면 반영돼요.`); }
       catch (er) { msg(er.message); }
       return;
     }
