@@ -2,7 +2,7 @@
  * 다시 보기: 상단 「❔ 안내」 버튼
  */
 (function () {
-  const KEY = "ipdae_tour_v1_";
+  const KEY = "ipdae_tour_v2_";   // v2: 3D 조경·카페·인증 도우미가 생겨서 한 번 더 보여줌
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 
@@ -17,21 +17,24 @@
     { s: '.tab[data-v="plan"]', t: "운영안", d: "입대의 운영안이에요. <b>동대표·관리사무소만</b> 볼 수 있어요." },
     { s: '.tab[data-v="minutes"]', t: "회의록", d: "회의를 <b>녹음하면서 실시간 받아쓰기</b>를 하고, 발언자 버튼·표결·Claude 정리로 회의록을 만들어요. 입주민 공개도 여기서 정해요." },
     { s: '.tab[data-v="faq"]', t: "FAQ · 물어보기", d: "입주민이 자주 묻는 질문을 모아 뒀어요. 입주민도 여기서 <b>물어보면 바로 답</b>을 받아요. 내용은 저장소의 faq.json에서 고쳐요." },
-    { s: '.tab[data-v="resident"]', t: "입주민 관리", d: "입주민 가입 신청을 관리비 고지서와 대조해 승인해요. 회장은 여기서 동대표·관리사무소 <b>가입 코드</b>도 만들어요." },
+    { s: '.tab[data-v="resident"]', t: "입주민 관리", d: "입주민 가입 신청을 관리비 고지서와 대조해 승인해요. 승인·반려하면 사진은 바로 지워져요. 회장은 여기서 동대표·관리사무소 <b>가입 코드</b>를 만들고, 입주민 중 몇 분을 <b>🔑 인증 도우미</b>로 정해 승인을 나눠 맡길 수 있어요." },
     { s: ".bar", v: "list", t: "검색 · 필터", d: "단어로 찾거나, 우선순위·공문·정기/임시 안건으로 걸러 볼 수 있어요." },
     { s: "#addBtn", t: "항목 추가", d: "새로 챙길 일이 생기면 여기서 바로 추가해요." },
     { s: "#xlsxBtn", t: "엑셀 다운로드", d: "지금 보고 있는 목록을 엑셀 파일로 받아요." },
+    { s: "#cafeBtn", t: "3단지 네이버 카페", d: "단지 네이버 카페로 바로 가요. 공지는 카페에, 입대의 할 일·의견은 여기 라운지에서 챙겨요." },
     { s: "[data-theme-btn]", t: "밝게 · 어둡게", d: "화면이 어둡거나 눈이 부시면 눌러서 바꿔요. 고른 화면은 다음에도 그대로예요." },
     { s: "#tourBtn", t: "안내 다시 보기", d: "이 안내가 다시 필요하면 언제든 여기를 눌러 주세요. 이제 시작해 볼까요?" }
   ];
   const RESIDENT = [
     { t: "3단지 라운지에 오신 걸 환영해요", d: "입주민이 쓸 수 있는 메뉴를 짚어 드릴게요. 30초면 끝나요.<br>위쪽 「❔ 안내」로 언제든 다시 볼 수 있어요." },
     { s: '.tab[data-v="agenda"]', v: "agenda", t: "다음 안건", d: "다음 <b>정기회의·임시회의</b>에서 어떤 내용을 다루는지 볼 수 있어요." },
-    { s: '.tab[data-v="opinions"]', v: "opinions", t: "입주민 의견", d: "불편한 점이나 제안을 올리고, 다른 분 의견에 공감할 수 있어요. 입대의 답변도 여기서 확인해요." },
+    { s: '.tab[data-v="opinions"]', v: "opinions", t: "입주민 의견", d: "불편한 점이나 제안을 올리고, 다른 분 의견에 공감할 수 있어요. 입대의 답변도 여기서 확인해요.<br>글에는 동·호수 대신 <b>닉네임</b>만 보이고, 글 속 동·호수·전화번호는 자동으로 가려져요." },
     { s: '.tab[data-v="land3d"]', t: "3D 조경", d: "단지 조경을 3D로 둘러봐요. 시간 막대로 봄·여름·가을·겨울을 넘겨 보고, 이상한 곳은 「의견·버그」로 입대의에 알려 주세요." },
     { s: '.tab[data-v="minutes"]', t: "회의록", d: "입대의가 <b>공개한 회의록</b>을 읽을 수 있어요." },
     { s: '.tab[data-v="faq"]', t: "FAQ · 물어보기", d: "등기·채권·주차 같은 <b>자주 묻는 질문</b>을 모았어요. 궁금한 걸 입력하면 바로 답해 드려요." },
-    { s: '.tab[data-v="resident"]', t: "내 정보", d: "내 인증 상태를 보고, 로그아웃하거나 탈퇴할 수 있어요." },
+    { s: '.tab[data-v="resident"]', t: "내 정보", d: "내 인증 상태와 닉네임을 보고 바꿀 수 있어요. 로그아웃하거나 탈퇴하면 인증 정보는 바로 지워져요.",
+      vd: "내 정보와 함께 <b>🔑 인증 도우미</b> 화면이 있어요. 대기 중인 입주민 신청을 고지서 사진과 대조해 승인·반려해 주세요. 사진은 처리하면 바로 지워지니, <b>캡처하거나 옮기지 마세요</b>." },
+    { s: "#cafeBtn", t: "3단지 네이버 카페", d: "단지 공지와 이야기는 네이버 카페에서 봐요. 여기를 누르면 바로 가요." },
     { s: "[data-theme-btn]", t: "밝게 · 어둡게", d: "화면이 어둡거나 눈이 부시면 눌러서 바꿔요." },
     { s: "#tourBtn", t: "안내 다시 보기", d: "이 안내가 다시 필요하면 여기를 눌러 주세요. 이제 둘러보세요!" }
   ];
@@ -118,7 +121,7 @@
   function onKey(e) { if (e.key === "Escape") end(); else if (e.key === "ArrowRight") show(i + 1); else if (e.key === "ArrowLeft") show(i - 1); }
   function start() {
     role = window.ROLE || ""; if (!role || tip) return;
-    steps = role === "board" ? BOARD : RESIDENT; i = 0;
+    steps = role === "board" ? BOARD : RESIDENT.map(s => s.vd && window.VERIFY ? Object.assign({}, s, { d: s.vd }) : s); i = 0;
     hole = document.createElement("div"); hole.id = "tourHole";
     tip = document.createElement("div"); tip.id = "tourTip"; tip.setAttribute("role", "dialog");
     document.body.append(hole, tip);
