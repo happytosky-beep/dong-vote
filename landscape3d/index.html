@@ -28,6 +28,7 @@ header.top{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top));wi
 header h1{font-size:16px;line-height:1.3;margin:0 0 2px;letter-spacing:-.01em}
 .sub{margin:0;font-size:12px;line-height:1.45;color:var(--mute)}
 .sub button{min-height:0;padding:0;border:0;background:none;color:var(--acc);font-size:12px;text-decoration:underline;text-underline-offset:2px;border-radius:0}
+.sub a.al{margin-left:10px;color:var(--acc);font-size:12px;text-underline-offset:2px;white-space:nowrap;display:inline-block}
 #theme{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 .th-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 #thS{font-size:12px;font-weight:700;color:var(--accink);background:var(--acc);border-radius:999px;padding:2px 9px;white-space:nowrap}
@@ -184,7 +185,7 @@ dialog .feat li b{font-weight:600}
 <div id="labels" aria-hidden="true"></div>
 <header class="top panel" data-cmt="제목">
  <h1>이문아이파크자이 3단지 조경 3D</h1>
- <p class="sub"><span>조경 설계도면(L-101)으로 만든 모형이라 실제와 다를 수 있어요. </span><button type="button" id="aboutB">기능과 만든 방법</button></p>
+ <p class="sub"><span>조경 설계도면(L-101)으로 만든 모형이라 실제와 다를 수 있어요. </span><button type="button" id="aboutB">기능과 만든 방법</button><a id="alB" class="al" href="https://happytosky-beep.github.io/dong-vote/actionlist/v2/" hidden>← <span class="lg">단지 </span>액션리스트</a></p>
  <section id="theme" aria-label="계절 테마">
   <div class="th-h"><span id="thS">겨울 · 12~2월</span><b id="thT"></b></div>
   <p id="thP"></p>
@@ -1161,6 +1162,7 @@ $('spdM').addEventListener('click', () => spdStep(-1)); $('spdP').addEventListen
 $('zIn').addEventListener('click', () => zoomBy(1)); $('zOut').addEventListener('click', () => zoomBy(-1));
 $('cardX').addEventListener('click', () => { $('card').style.display = 'none'; cardZone = null; });
 $('aboutB').addEventListener('click', () => $('about').showModal());
+try { if (window.top === window.self) $('alB').hidden = false; } catch (e) {}   // 따로 열었을 때만 (라운지 탭·아티팩트 안에서는 숨김)
 
 // ------------------------------------------------------------------ timeline
 let playing = false;
@@ -1215,7 +1217,8 @@ function layoutUI() {
   joyEl.style.bottom = (bh + 24) + 'px';
   const pk = $('pick'); if (narrow) { pk.style.top = 'auto'; pk.style.bottom = (bh + 24 + 124 + 14) + 'px'; } else { pk.style.top = (hh + 24) + 'px'; pk.style.bottom = ''; }
 }
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); sizeMini(); layoutUI(); }
+function resize() { const w = innerWidth, h = innerHeight; if (w < 2 || h < 2) return;   // 라운지 탭에 숨겨진 동안(크기 0)은 그대로 둠
+  renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); sizeMini(); layoutUI(); }
 addEventListener('resize', resize); resize();
 const shadowAt = (x, y, z, ext) => {
   const c = sun.shadow.camera; if (c.right !== ext) { c.left = -ext; c.right = ext; c.top = ext; c.bottom = -ext; c.updateProjectionMatrix(); }
@@ -1225,6 +1228,7 @@ const shadowAt = (x, y, z, ext) => {
 const tmpV = new THREE.Vector3();
 let last = performance.now(), frames = 0, acc = 0, tuned = 0, miniT = 0, uiDay = -1;
 function step(now) {
+  if (window.__paused || innerWidth < 2 || innerHeight < 2) { last = now; requestAnimationFrame(step); return; }   // 라운지에서 다른 탭을 보는 동안은 그리지 않음
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   U.uTime.value = now * 0.001;
   if (playing) { setDay(day + dt * 6.5); }

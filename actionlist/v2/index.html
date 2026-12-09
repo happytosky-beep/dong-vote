@@ -542,7 +542,7 @@ function setRole(r){
   document.body.classList.toggle("role-resident",r==="resident");
   document.body.classList.toggle("role-board",r==="board");
   document.body.classList.toggle("gate-on",!r);
-  if(r==="resident"&&!["agenda","opinions","minutes","faq","resident"].includes(view)){view="agenda";document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.v==="agenda"));}
+  if(r==="resident"&&!["agenda","opinions","land3d","minutes","faq","resident"].includes(view)){view="agenda";document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.v==="agenda"));}
 }
 async function load(){
   if(!getPin()&&!resToken()){setRole("");if(window.showGate)window.showGate();return;}
@@ -562,7 +562,8 @@ setInterval(()=>{if(!document.hidden&&window.ROLE&&!$("#edit").classList.contain
 <script src="../minutes.js?v=9"></script>
 <script src="resident.js?v=9"></script>
 <script src="faq.js?v=1"></script>
+<script src="land3d.js?v=1"></script>
 <script src="pwa.js?v=1"></script>
-<script src="tour.js?v=3"></script>
+<script src="tour.js?v=4"></script>
 </body>
 </html>
