@@ -28,7 +28,7 @@
 
   let st = null;            // 진행 중인 회의 (localStorage 초안)
   let screen = "";          // gate | home | live | finish | doc
-  let docData = null, listData = null;
+  let docData = null, listData = null, playUrl = "";
 
   /* ---------- 스타일 ---------- */
   const css = `
@@ -708,7 +708,7 @@ ${agenda}`;
         </div>
         <div class="sign"><div>회장 (서명)</div><div>작성자 (서명)</div><div>감사 (서명)</div></div>
         <div class="noprint" style="margin-top:16px;font-size:13px;${adm ? "" : "display:none"}">
-          ${(m.audio || []).length ? `🎧 녹음: ${(m.audio || []).map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>`).join(" · ")}<br>` : ""}
+          ${(m.audio || []).length ? `🎧 녹음 (입대의만 · 공유 링크 없음): ${(m.audio || []).map((a, k) => `<button class="b" data-a="play" data-i="${k}" style="padding:3px 9px;font-size:12px;margin:2px">▶ ${esc(a.name)}</button>`).join(" ")}<div id="mPlayer"></div>` : ""}
           ${m.textUrl ? `📄 <a href="${esc(m.textUrl)}" target="_blank" rel="noopener">받아쓰기 전체 파일</a> · ` : ""}${m.folderUrl ? `📁 <a href="${esc(m.folderUrl)}" target="_blank" rel="noopener">드라이브 폴더</a>` : ""}
         </div>
       </div>`;
@@ -799,6 +799,18 @@ ${agenda}`;
     if (a === "back") show("live");
     if (a === "save") doSave(t);
     if (a === "dl") downloadSeg(i);
+    if (a === "play") {   // 녹음은 드라이브 공유 없이 서버에서 받아 바로 재생 (입대의만)
+      const au = docData && (docData.audio || [])[i]; if (!au || t.disabled) return;
+      const old = t.textContent; t.disabled = true; t.textContent = "불러오는 중…";
+      try {
+        const r = await api({ action: "audio_get", pin: getPin(), url: au.url || "", id: au.id || "" });
+        const bin = atob(r.data), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+        if (playUrl) URL.revokeObjectURL(playUrl);
+        playUrl = URL.createObjectURL(new Blob([u8], { type: r.mime || "audio/webm" }));
+        $m("#mPlayer").innerHTML = `<div style="margin-top:6px">${esc(au.name)}</div><audio controls autoplay src="${playUrl}" style="width:100%;margin-top:4px"></audio>`;
+      } catch (er) { msg("녹음을 불러오지 못했어요: " + er.message); }
+      t.disabled = false; t.textContent = old;
+    }
     if (a === "print") { const w = $m("#mWithTr"); $m("#mTrBlock").style.display = w && w.checked ? "" : "none"; window.print(); }
     if (a === "del") {
       if (t.dataset.arm !== "1") { t.dataset.arm = "1"; t.textContent = "한 번 더 누르면 삭제"; return; }

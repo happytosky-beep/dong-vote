@@ -155,6 +155,20 @@ const MCOLS = ['id','date','meeting','place','attendees','writer','startedAt','e
 // 처음 한 번 실행: minutes 시트와 드라이브 폴더를 만들고 드라이브 권한을 승인
 function setupMinutes() { msheet_(); mfolder_(); }
 
+// 회의록 폴더(또는 그 아래 회의별 폴더)에 있는 파일인지
+function inMtg_(f) {
+  const root = mfolder_().getId(), ps = f.getParents();
+  while (ps.hasNext()) { const p = ps.next(); if (p.getId() === root) return true; const pp = p.getParents(); while (pp.hasNext()) if (pp.next().getId() === root) return true; }
+  return false;
+}
+function privateFile_(f) { try { if (f.getSharingAccess() !== DriveApp.Access.PRIVATE) { f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); return 1; } } catch (e) {} return 0; }
+// 한 번 실행: 예전에 「링크가 있는 모든 사용자」로 공유된 회의 녹음·파일을 비공개로 되돌림 (직접 공유한 사람은 그대로)
+function unshareAudio() {
+  let n = 0;
+  const walk = d => { const fs = d.getFiles(); while (fs.hasNext()) n += privateFile_(fs.next()); const ds = d.getFolders(); while (ds.hasNext()) walk(ds.next()); };
+  walk(mfolder_());
+  console.log('비공개로 바꾼 파일: ' + n + '개');
+}
 function mfolder_(name) {
   const props = PropertiesService.getScriptProperties();
   let root = null;
@@ -200,8 +214,18 @@ function minutes_(b, now) {
     const name = str_(b.name).slice(0, 150) || ('녹음 ' + b.seq);
     const old = f.getFilesByName(name); while (old.hasNext()) old.next().setTrashed(true);   // 같은 조각 재업로드 시 덮어쓰기
     const file = f.createFile(Utilities.newBlob(Utilities.base64Decode(str_(b.data)), str_(b.mime) || 'audio/webm', name));
-    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    // 녹음은 입대의 전용: 공유 링크를 만들지 않고, 라운지에서 audio_get으로만 재생
     return json_({ ok: true, url: file.getUrl(), id: file.getId(), folderUrl: f.getUrl() });
+  }
+  if (b.action === 'audio_get') {   // 입대의만: 라운지 안에서 녹음 듣기 (드라이브 공유 없이)
+    const mm = str_(b.url).match(/\/d\/([-\w]{20,})/), id = str_(b.id) || (mm ? mm[1] : '');
+    let f = null; try { f = DriveApp.getFileById(id); } catch (e) {}
+    if (!f || !inMtg_(f)) return json_({ ok: false, error: '회의 녹음 파일을 찾지 못했어요' });
+    if (!/^(audio|video)\//.test(f.getMimeType())) return json_({ ok: false, error: '회의 녹음 파일만 열 수 있어요' });
+    if (f.getSize() > 30 * 1024 * 1024) return json_({ ok: false, error: '파일이 너무 커요. 회장 계정의 드라이브에서 열어 주세요' });
+    privateFile_(f);
+    const bl = f.getBlob();
+    return json_({ ok: true, name: f.getName(), mime: bl.getContentType(), data: Utilities.base64Encode(bl.getBytes()) });
   }
   const sm = msheet_();
   if (b.action === 'minutes_list') return json_({ ok: true, minutes: rows_(sm).map(fromMRow_).reverse() });
