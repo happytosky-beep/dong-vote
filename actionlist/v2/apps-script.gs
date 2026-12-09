@@ -113,7 +113,7 @@ function data_(b) {
     .map(i => ({ id: i.id, _id: i._id, no: i.no, cat: i.cat, title: i.title, resolve: i.resolve, status: i.status, priority: i.priority,
       due: i.due, agenda: true, meeting: i.meeting, agendaOrder: i.agendaOrder }));
   const ops = rows_(sheet_(OPS, OCOLS)).map(fromORow_).filter(o => o.source !== CAT3D);   // 3D 조경 의견은 입대의만
-  return json_({ ok: true, role: 'resident', items: items, opinions: ops, minutes: publicMinutes_(), at: new Date().toISOString() });
+  return json_({ ok: true, role: 'resident', verify: r.role === 'verify', items: items, opinions: ops, minutes: publicMinutes_(), at: new Date().toISOString() });
 }
 
 function kakaoReply_(text) {
@@ -285,7 +285,8 @@ function minutes_(b, now) {
 const KAKAO_REST_KEY = 'a9189c8d7ef5a32d34bc9e70d349bf44';   // 카카오 REST API 키 (로그인 주소에 공개되는 값)
 const RES_ONLY_OPINIONS = true;    // 의견 등록·공감은 승인된 입주민(또는 편집 비밀번호 보유자)만
 const RESIDENTS = 'residents';
-const RCOLS = ['key','provider','uid','nickname','dong','ho','status','photoId','appliedAt','decidedAt','reason','lastLogin','createdAt','role','reqRole','title'];
+const RCOLS = ['key','provider','uid','nickname','dong','ho','status','photoId','appliedAt','decidedAt','reason','lastLogin','createdAt','role','reqRole','title','decidedBy'];
+// role: '' 입주민 · 'board' 동대표 · 'office' 관리사무소 · 'verify' 인증 도우미(입주민 신청 승인·반려만, 회장이 편집 비밀번호로 지정)
 
 // 처음 한 번 실행: residents 시트·비공개 사진 폴더 생성, 외부 요청(카카오) 권한 승인
 function setupResidents() { rsheet_(); rfolder_(); sessSecret_(); UrlFetchApp.fetch('https://kauth.kakao.com', { muteHttpExceptions: true }); }
@@ -345,6 +346,12 @@ function newCode_() {
   return c;
 }
 function isResident_(tok) { const k = readTok_(tok); if (!k) return false; const r = resRow_(k); return !!(r && r.status === 'approved'); }
+function actor_(b) {   // 처리 기록에 남길 이름
+  if (pinOk_(b)) return '회장(편집 비밀번호)';
+  const k = readTok_(b.token), r = k ? resRow_(k) : null; if (!r) return '';
+  return ({ board: '동대표', office: '관리사무소', verify: '인증 도우미' }[r.role] || '입주민') + ' ' + (aliasOf_(k) || r.nickname || '');
+}
+function isVerifier_(tok) { const k = readTok_(tok); if (!k) return false; const r = resRow_(k); return !!(r && r.status === 'approved' && r.role === 'verify'); }
 function isBoard_(tok) { const k = readTok_(tok); if (!k) return false; const r = resRow_(k); return !!(r && r.status === 'approved' && (r.role === 'board' || r.role === 'office')); }
 
 function kakaoLogin_(code, redirect) {
@@ -430,12 +437,14 @@ function resident_(b, now) {
 }
 
 // 입대의 승인 (편집 비밀번호 필요)
-function residentAdmin_(b, now) {
+// by: 처리한 사람 (기록용) · onlyVerify: 인증 도우미 — 대기 중인 입주민 신청만 보고 승인·반려
+function residentAdmin_(b, now, by, onlyVerify) {
   const s = rsheet_();
   if (b.action === 'res_list') {
     const list = rows_(s).map(row => { const o = {}; RCOLS.forEach((k, i) => o[k] = str_(row[i])); return o; })
-      .filter(o => o.status && o.status !== 'none').map(o => {
-        const x = { key: o.key, nickname: o.nickname, dong: o.dong, ho: o.ho, status: o.status, appliedAt: o.appliedAt, decidedAt: o.decidedAt, reason: o.reason, provider: o.provider, role: o.role, reqRole: o.reqRole || 'resident', title: o.title };
+      .filter(o => o.status && o.status !== 'none')
+      .filter(o => !onlyVerify || (o.status === 'pending' && (o.reqRole || 'resident') === 'resident')).map(o => {
+        const x = { key: o.key, nickname: o.nickname, dong: o.dong, ho: o.ho, status: o.status, appliedAt: o.appliedAt, decidedAt: o.decidedAt, reason: o.reason, provider: o.provider, role: o.role, reqRole: o.reqRole || 'resident', title: o.title, decidedBy: o.decidedBy };
         if (o.status === 'pending' && o.photoId) {
           try { const bl = DriveApp.getFileById(o.photoId).getBlob(); x.photo = 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()); } catch (e) { x.photo = ''; }
         }
@@ -455,16 +464,17 @@ function residentAdmin_(b, now) {
   if (b.action === 'res_decide') {
     const ok = str_(b.decision) === 'approve';
     const req = r.reqRole || 'resident';
+    if (onlyVerify && (r.status !== 'pending' || req !== 'resident')) return json_({ ok: false, error: '인증 도우미는 대기 중인 입주민 신청만 처리할 수 있어요' });
     if (ok && req !== 'resident' && !pinOk_(b)) return json_({ ok: false, error: '동대표·관리사무소 승인은 편집 비밀번호로 들어온 분만 할 수 있어요' });
     if (r.photoId) { try { DriveApp.getFileById(r.photoId).setTrashed(true); } catch (e) {} }   // 확인 끝난 고지서 사진은 바로 삭제
-    r.photoId = ''; if (ok) r.role = req === 'resident' ? '' : req; r.status = ok ? 'approved' : 'rejected'; r.reason = ok ? '' : str_(b.reason).slice(0, 200); r.decidedAt = now;
+    r.photoId = ''; if (ok) r.role = req === 'resident' ? '' : req; r.status = ok ? 'approved' : 'rejected'; r.reason = ok ? '' : str_(b.reason).slice(0, 200); r.decidedAt = now; r.decidedBy = str_(by).slice(0, 60);
     resPut_(r); return json_({ ok: true });
   }
-  if (b.action === 'res_revoke') { r.status = 'revoked'; r.role = ''; r.reason = str_(b.reason).slice(0, 200); r.decidedAt = now; resPut_(r); return json_({ ok: true }); }
+  if (b.action === 'res_revoke') { r.status = 'revoked'; r.role = ''; r.reason = str_(b.reason).slice(0, 200); r.decidedAt = now; r.decidedBy = str_(by).slice(0, 60); resPut_(r); return json_({ ok: true }); }
   if (b.action === 'res_role') {
-    if (!pinOk_(b)) return json_({ ok: false, error: '동대표 권한은 편집 비밀번호로만 바꿀 수 있어요' });
+    if (!pinOk_(b)) return json_({ ok: false, error: '권한은 편집 비밀번호로만 바꿀 수 있어요' });
     if (r.status !== 'approved') return json_({ ok: false, error: '승인된 입주민에게만 줄 수 있어요' });
-    r.role = ['board', 'office'].indexOf(str_(b.role)) >= 0 ? str_(b.role) : ''; resPut_(r); return json_({ ok: true });
+    r.role = ['board', 'office', 'verify'].indexOf(str_(b.role)) >= 0 ? str_(b.role) : ''; resPut_(r); return json_({ ok: true });
   }
   return json_({ ok: false, error: '알 수 없는 작업' });
 }
@@ -530,6 +540,9 @@ function doPost(e) {
       return json_({ ok: true, likes: next.length, liked: !has });
     }
 
+    // ---- 🔑 인증 도우미 (회장이 맡긴 입주민): 대기 중인 입주민 신청 보기·승인·반려만 ----
+    if (/^res_(list|decide)$/.test(str_(b.action)) && !pinOk_(b) && !isBoard_(b.token) && isVerifier_(b.token)) return residentAdmin_(b, now, actor_(b), true);
+
     // ---- 입대의 (편집 비밀번호 필요) ----
     const pin = PropertiesService.getScriptProperties().getProperty('PIN');
     if (!(pin && String(b.pin || '') === pin) && !isBoard_(b.token)) return json_({ ok: false, error: '편집 비밀번호가 맞지 않습니다' });
@@ -537,7 +550,7 @@ function doPost(e) {
     const si = sheet_(ITEMS, COLS);
     if (b.action === 'check') return json_({ ok: true });
     if (/^(minutes_|audio_)/.test(str_(b.action))) return minutes_(b, now);
-    if (/^res_(list|decide|revoke|role|codes)$/.test(str_(b.action))) return residentAdmin_(b, now);
+    if (/^res_(list|decide|revoke|role|codes)$/.test(str_(b.action))) return residentAdmin_(b, now, actor_(b), false);
     if (b.action === 'plan_get') return json_({ ok: true, html: planHtml_() });
     if (b.action === 'add') {
       const it = Object.assign({}, b.item, { id: 'i' + Date.now(), no: maxNo_(si.getDataRange().getValues()) + 1, updatedAt: now });
