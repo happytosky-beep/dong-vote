@@ -24,6 +24,7 @@
   .fq-in input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
   .fq-in button{padding:0 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
   .fq-in button:disabled{opacity:.5}
+  .fq-priv{font-size:11.5px;color:var(--sub);margin:7px 2px 0;line-height:1.5}
   .fq-dots::after{content:"···";animation:fqd 1.2s infinite steps(4);display:inline-block;width:1.5em;overflow:hidden;vertical-align:bottom}
   @keyframes fqd{0%{width:0}100%{width:1.5em}}
   .fq-cats{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 8px}
@@ -124,6 +125,7 @@
         <div class="fq-log" aria-live="polite"></div>
         <div class="fq-sug">${["등기비용 언제까지 내요?", "채권 직접 매입 방법", "주차스티커 어떻게 돼요?", "공지는 어디서 봐요?"].map(s => `<button>${esc(s)}</button>`).join("")}</div>
         <form class="fq-in"><input placeholder="예) 우수회원은 등기 무료예요?" maxlength="300" aria-label="질문"><button>보내기</button></form>
+        <div class="fq-priv">🔒 FAQ에 없는 질문은 답을 만들 때만 AI(Anthropic Claude)로 보내고, 질문은 따로 저장하지 않아요. 이름·동호수·연락처는 적지 마세요 (적어도 가려서 보내요).</div>
       </div>
       <div class="fq-cats"></div><div class="fq-list"></div>
       <div class="fq-note">${FAQ ? esc(FAQ.notice) : ""}</div>`;
