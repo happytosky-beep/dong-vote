@@ -1,7 +1,7 @@
 /* 3단지 라운지 — 앱 설치용 서비스 워커
  * 화면 파일은 "인터넷 먼저, 안 되면 저장본" 방식이라 업데이트가 바로 반영됨.
  * 데이터(구글 Apps Script)는 다른 주소라 여기서 저장하지 않음 (로그인 정보 보호). */
-const CACHE = "lounge-v8";
+const CACHE = "lounge-v9";
 const SHELL = ["./", "./index.html", "./theme.css", "./resident.js", "./faq.js", "./faq.json", "./pwa.js", "./tour.js", "./land3d.js", "../minutes.js",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./manifest.webmanifest"];
 
