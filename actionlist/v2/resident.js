@@ -21,7 +21,7 @@
   const OWNER_TAG = " · 소유주(비거주)";
   const DOCS = {
     "": { label: "관리비 고지서 사진", tip: "📷 <b>동·호수와 이름이 보이게</b> 찍고, <b>금액 등 나머지는 가려도 돼요.</b>", item: "관리비 고지서 사진" },
-    owner: { label: "소유 확인 서류 사진", tip: "📄 <b>입주증 또는 잔금 납부 확인서</b> (등기가 끝났으면 등기부등본도 돼요).<br><b>동·호수와 이름만</b> 보이게 하고, <b>주민등록번호·주소·연락처·금액은 꼭 가려 주세요.</b>", item: "소유 확인 서류 사진(입주증·잔금 납부 확인서 등)" }
+    owner: { label: "입주증 사진", tip: "🔑 <b>입주증</b>을 찍어 올려 주세요. <b>동·호수와 이름만</b> 보이면 되고, <b>주민등록번호·연락처가 있으면 꼭 가려 주세요.</b>", item: "입주증 사진" }
   };
   const admin = () => (typeof isAdmin === "function" ? isAdmin() : !!getPin());
   // 인증 도우미: 회장이 맡긴 입주민 — 대기 중인 입주민 신청만 보고 승인·반려 (서버가 data 응답의 verify로 알려 줌)
@@ -157,7 +157,7 @@
     else if (!t || !me) h = `<div class="rcard rgate"><h2>이문아이파크자이 3단지</h2><h3>Residents' Lounge</h3>
         <div class="sub">입주민과 입주자대표회의를 위한 전용 공간입니다.<br>처음이시면 가입 유형을 골라 주세요. 카카오 로그인 후 가입을 이어가요.</div>
         <div class="rsign">
-          <button data-a="sign" data-r="resident"><b>입주민 · 소유주</b><span>동·호수 + 관리비 고지서<br>(안 사는 소유주는 입주증 등)</span></button>
+          <button data-a="sign" data-r="resident"><b>입주민 · 소유주</b><span>동·호수 + 관리비 고지서<br>(안 사는 소유주는 입주증)</span></button>
           <button data-a="sign" data-r="board"><b>동대표</b><span>동대표 가입 코드로<br>바로 입장</span></button>
           <button data-a="sign" data-r="office"><b>관리사무소</b><span>관리사무소 가입 코드로<br>바로 입장</span></button>
         </div>
@@ -200,7 +200,7 @@
       <div class="sub" style="margin-top:4px">🔐 코드가 맞으면 바로 ${off ? "관리사무소" : "동대표"} 화면으로 들어가요. 5번 틀리면 30분 동안 막혀요.</div>`
       : `<div class="rgrid"><div><label>동</label><input id="rDong" inputmode="numeric" placeholder="예: 305"></div><div><label>호</label><input id="rHo" inputmode="numeric" placeholder="예: 1203"></div></div>
       <label>이 집에</label>
-      <div class="roccs">${[["", "🏠 살고 있어요", "세입자 포함 · 관리비 고지서로 확인"], ["owner", "🔑 소유주지만 살지 않아요", "등기 전이라도 입주증·잔금 확인서로 확인"]].map(([v, l, d]) =>
+      <div class="roccs">${[["", "🏠 살고 있어요", "세입자 포함 · 관리비 고지서로 확인"], ["owner", "🔑 소유주지만 살지 않아요", "등기 전이라 입주증으로 확인"]].map(([v, l, d]) =>
         `<label class="rrole ${occ === v ? "on" : ""}"><input type="radio" name="rOcc" value="${v}" ${occ === v ? "checked" : ""}><b>${l}</b><span>${d}</span></label>`).join("")}</div>
       <label id="rDocL">${DOCS[occ].label}</label><input id="rPhoto" type="file" accept="image/*">
       <div class="sub" id="rDocTip" style="margin-top:4px">${DOCS[occ].tip}</div>`}
@@ -225,8 +225,8 @@
         <code>${codeInfo[k] ? esc(codeInfo[k]) : "—"}</code><button class="b" data-a="regen" data-r="${k}">${codeInfo[k] ? "새 코드 만들기" : "코드 만들기"}</button></div>`).join("")}</div>`}</div>` : "";
     const vo = verifier();
     return codes + `<div class="rcard"><h3>🔑 입주민 승인 (${vo ? "인증 도우미" : "입대의"})</h3>
-      <div class="sub">${vo ? "회장이 맡긴 인증 도우미 화면이에요. 신청한 동·호수와 관리비 고지서 사진(안 사는 소유주는 입주증·잔금 납부 확인서·등기부등본)을 대조해 승인하거나 반려해 주세요. 처리하면 사진은 바로 삭제되고, 누가 처리했는지 기록돼요. <b>사진 속 정보는 캡처하거나 다른 곳에 옮기지 마세요.</b>"
-        : "사진과 신청 내용을 대조해 승인하세요. 「소유주(비거주)」 신청은 입주증·잔금 납부 확인서·등기부등본 중 하나로, 이름과 동·호수만 맞으면 돼요. 승인·반려하면 사진은 바로 삭제돼요. 동대표·관리사무소 신청은 편집 비밀번호로 들어온 분만 승인할 수 있어요."}</div>
+      <div class="sub">${vo ? "회장이 맡긴 인증 도우미 화면이에요. 신청한 동·호수와 관리비 고지서 사진(안 사는 소유주는 입주증)을 대조해 승인하거나 반려해 주세요. 처리하면 사진은 바로 삭제되고, 누가 처리했는지 기록돼요. <b>사진 속 정보는 캡처하거나 다른 곳에 옮기지 마세요.</b>"
+        : "사진과 신청 내용을 대조해 승인하세요. 「소유주(비거주)」 신청은 입주증으로, 이름과 동·호수만 맞으면 돼요. 승인·반려하면 사진은 바로 삭제돼요. 동대표·관리사무소 신청은 편집 비밀번호로 들어온 분만 승인할 수 있어요."}</div>
       ${adminList === null ? `<div class="sub" style="margin-top:8px">불러오는 중…</div>` : ""}
       ${adminList && !pend.length ? `<div class="sub" style="margin-top:8px">대기 중인 신청이 없어요.</div>` : ""}
       ${pend.map(x => { const need = (x.reqRole || "resident") !== "resident" && !getPin(); return `<div class="rapp"><b>${who(x)}</b> <span class="rbadge ${x.reqRole && x.reqRole !== "resident" ? "pending" : ""}">${ROLE_NAME[x.reqRole] || "입주민"} 신청</span> <span class="sub">· ${esc(x.nickname || "")} · 신청 ${esc(String(x.appliedAt).slice(0, 10))}</span>
@@ -302,7 +302,7 @@
         const title = off ? ($r("#rTitle").value || "").trim() : "";
         if (off && !title) { msg("직함과 이름을 입력해 주세요."); return; }
         if (!off && (!dong || !ho)) { msg("동과 호수를 숫자로 입력해 주세요."); return; }
-        if (res && !photoData) { msg(occ === "owner" ? "소유를 확인할 서류 사진을 올려주세요." : "관리비 고지서 사진을 올려주세요."); return; }
+        if (res && !photoData) { msg(occ === "owner" ? "입주증 사진을 올려주세요." : "관리비 고지서 사진을 올려주세요."); return; }
         if (!$r("#rAgree").checked) { msg("개인정보 수집·이용에 동의해야 신청할 수 있어요."); return; }
         t.disabled = true; t.textContent = res ? "신청 중…" : "확인 중…";
         const r = await rapi({ action: "res_apply", reqRole: applyRole, occ: res ? occ : "", dong, ho, title, code, mime: "image/jpeg", photo: res && photoData ? photoData.split(",")[1] : "" });

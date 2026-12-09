@@ -286,7 +286,7 @@ const KAKAO_REST_KEY = 'a9189c8d7ef5a32d34bc9e70d349bf44';   // 카카오 REST A
 const RES_ONLY_OPINIONS = true;    // 의견 등록·공감은 승인된 입주민(또는 편집 비밀번호 보유자)만
 const RESIDENTS = 'residents';
 const RCOLS = ['key','provider','uid','nickname','dong','ho','status','photoId','appliedAt','decidedAt','reason','lastLogin','createdAt','role','reqRole','title','decidedBy','occ'];
-// occ: '' 거주 입주민(세입자 포함) · 'owner' 살지 않는 소유주 (등기 전이라 고지서 대신 입주증·잔금 납부 확인서, 등기 후엔 등기부등본으로 확인)
+// occ: '' 거주 입주민(세입자 포함) · 'owner' 살지 않는 소유주 (등기 전이라 고지서 대신 입주증으로 확인)
 // role: '' 입주민 · 'board' 동대표 · 'office' 관리사무소 · 'verify' 인증 도우미(입주민 신청 승인·반려만, 회장이 편집 비밀번호로 지정)
 
 // 처음 한 번 실행: residents 시트·비공개 사진 폴더 생성, 외부 요청(카카오) 권한 승인
@@ -421,7 +421,7 @@ function resident_(b, now) {
     if (req === 'office') { if (!title) return json_({ ok: false, error: '직함과 이름을 입력해 주세요' }); }
     else {
       if (!dong || !ho) return json_({ ok: false, error: '동과 호수를 숫자로 입력해 주세요' });
-      if (data.length < 1000) return json_({ ok: false, error: occ ? '소유를 확인할 서류 사진을 올려주세요' : '관리비 고지서 사진을 올려주세요' });
+      if (data.length < 1000) return json_({ ok: false, error: occ ? '입주증 사진을 올려주세요' : '관리비 고지서 사진을 올려주세요' });
     }
     if (data.length > 8000000) return json_({ ok: false, error: '사진이 너무 커요' });
     if (r.photoId) dropFile_(r.photoId);
