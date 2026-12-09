@@ -161,7 +161,7 @@
       h = `<div class="rcard"><h3>🏠 ${esc(me.alias || me.nickname || "입주민")}님 <span class="rbadge ${esc(s)}">${STATUS[s] || s}</span>${roleBadge(me.role)}</h3>
         ${aliasHtml()}
         ${s === "approved" ? `<div class="sub">${who(me)} · ${me.role === "board" || me.role === "office" ? "전체 화면을 쓸 수 있어요." : me.role === "verify" ? "입주민 기능을 쓰고, 아래에서 입주민 인증 신청을 승인·반려해요." : "입주민 전용 기능을 쓸 수 있어요."}</div>` : ""}
-        ${s === "pending" ? `<div class="sub">${who(me)} · <b>${ROLE_NAME[me.reqRole] || "입주민"}</b>(으)로 신청했어요. ${me.reqRole && me.reqRole !== "resident" ? "회장(편집 비밀번호 보유자)이" : "입대의가"} 확인한 뒤 승인해요.</div>` : ""}
+        ${s === "pending" ? `<div class="sub">${who(me)} · <b>${ROLE_NAME[me.reqRole] || "입주민"}</b>(으)로 신청했어요. ${me.reqRole && me.reqRole !== "resident" ? "회장(편집 비밀번호 보유자)이" : "입대의 또는 입대의가 맡긴 인증 도우미가"} 확인한 뒤 승인해요.</div>` : ""}
         ${s === "rejected" || s === "revoked" ? `<div class="sub">사유: ${esc(me.reason || "-")} · 내용을 확인하고 다시 신청해 주세요.</div>` : ""}
         <div class="rrow"><button class="b" data-a="refresh">상태 새로고침</button><button class="b" data-a="logout">로그아웃</button><button class="b danger" data-a="leave">인증 정보 삭제(탈퇴)</button></div></div>
         ${(s !== "approved" && s !== "pending") || (s !== "approved" && applyRole !== "resident") || (s === "approved" && !me.role && applyRole !== "resident") ? applyHtml() : ""}`;
@@ -198,6 +198,7 @@
         <b>개인정보 수집·이용 안내</b><br>
         · 수집 항목: 카카오 회원 번호·닉네임, ${off ? "직함·이름" : res ? "동·호수, 관리비 고지서 사진" : "동·호수"}<br>
         · 이용 목적: 입주민 여부 확인과 입주민 전용 서비스 제공<br>
+        ${res ? "· 확인하는 사람: 입대의(동대표), 또는 입대의가 맡긴 인증 도우미(입주민)<br>" : ""}
         · 보관: 사진은 확인(승인·반려) 즉시 삭제, 나머지는 탈퇴하거나 자격이 끝날 때까지<br>
         · 동의하지 않을 수 있으며, 이 경우 입주민 전용 기능을 쓸 수 없어요.
         <label style="margin-top:6px"><input type="checkbox" id="rAgree"> 위 내용에 동의합니다</label>
