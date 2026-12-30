@@ -248,12 +248,12 @@ dialog .feat li b{font-weight:600}
   <li>수종: 범례의 수종별 그루 수에 맞춰 기호 모양으로 나눈 추정이라, 그루마다 수종이 다를 수 있어요. 나무 키는 심고 몇 년 뒤 크기예요.</li>
   <li>관목: 도면에 수종이 없어 아파트 단지에 흔한 회양목·사철나무, 철쭉류, 조팝나무, 수수꽃다리, 화살나무를 덩어리마다 하나씩 골라 넣었어요. 실제 수종과 다를 수 있어요.</li>
   <li>남쪽 뿜칠 옹벽 높이는 제안서 단면 값(A 6.5m → B 1.6m → C 3m)을, E는 6m로 어림했어요. 옹벽 위 이웃 건물은 5층으로 어림했어요.</li>
-  <li>경계 띠 식재는 조경 제안 rev4에 소장님께 요청한 수종(오죽, 아나벨·엔드리스썸머·라임라이트 수국, 연분홍·흰 장미)을 반영했어요. 확정된 계약 내용은 아니에요. 엔드리스썸머 꽃색은 흙의 산도에 따라 달라져요.</li>
+  <li>경계 띠 식재는 조경 제안 rev4에 소장님께 요청한 수종(아나벨·엔드리스썸머·라임라이트 수국, 연분홍·흰 장미)을 반영했어요. 대나무는 보통 초록 대나무로 그렸고, 정확한 종류는 정해지지 않았어요. 확정된 계약 내용은 아니에요. 엔드리스썸머 꽃색은 흙의 산도에 따라 달라져요.</li>
   <li>가로등·벤치·놀이기구·퍼걸러, 옥상 설비, 단지 밖 땅과 먼 산은 분위기를 보여 주려고 어림해 넣었어요.</li>
   <li>땅의 계단·옹벽 단차는 매끄러운 경사로 보일 수 있어요.</li>
  </ul>
  <h3>도구</h3>
- <p>잎과 꽃, 나무·오죽·수국 모형, 잔디·돌·포장 무늬, 땅의 그늘은 Blender로 만들고, 화면과 계절 변화는 three.js로 그렸어요.</p>
+ <p>잎과 꽃, 나무·대나무·수국 모형, 잔디·돌·포장 무늬, 땅의 그늘은 Blender로 만들고, 화면과 계절 변화는 three.js로 그렸어요.</p>
  <form method="dialog"><button type="submit">닫기</button></form>
 </dialog>
 <dialog id="fb" aria-labelledby="fbH">
@@ -643,7 +643,7 @@ const BARK = new THREE.MeshLambertMaterial(); BARK.onBeforeCompile = sh => {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying vec2 vTu; varying float vSn; uniform sampler2D tB;').replace('#include <color_fragment>', '#include <color_fragment>\n{ float b = texture2D(tB, vec2(vTu.x, vTu.y)).r * 2.0; diffuseColor.rgb *= mix(0.35, 1.1, vC.r) * mix(1.0, b * b * 0.9 + 0.1, 0.85); }'); snowV(sh); snowF(sh, 'vSn * 0.6'); };
 const CULMM = new THREE.MeshStandardMaterial({roughness: 0.34, metalness: 0.0}); CULMM.onBeforeCompile = sh => {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; varying vec3 vC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = color;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.31, 0.26), smoothstep(0.96, 1.0, vC.r) * 0.75) * mix(0.55, 1.1, vC.r);'); };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.64, 0.46), smoothstep(0.96, 1.0, vC.r) * 0.7) * mix(0.55, 1.1, vC.r);'); };
 // shadows use the same sprites
 const vegDepth = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide});
 vegDepth.onBeforeCompile = sh => {
@@ -834,10 +834,10 @@ function turf() {
 
 // ------------------------------------------------------------------ proposal strip plants
 const P = S.plants, pi = (a, extra) => a.map(p => ({x: p[0], z: p[1], y: H(p[0], p[1]) - 0.03, sx: p[2], sy: p[2], sz: p[2], rot: p[3] || 0, kind: p[4] ?? 0, j: rnd(0.92, 1.08), dj: rnd(-3, 3), fj: Math.random(), ...extra}));
-// 오죽: black jointed culms, fine drooping leaves
+// bamboo: green jointed culms (young ones fresh green, old ones yellower), fine drooping leaves
 const bam = pi(P.bamboo);
-const BAMC = col('#5f9038'), BAMW = col('#6b8146'), BAMY = col('#b6a65a'), CULM = col('#191515');
-layer(['culm0', 'culm1'], CULMM, bam, () => ({c: CULM}), {prop: true, near: 26});
+const BAMC = col('#5f9038'), BAMW = col('#6b8146'), BAMY = col('#b6a65a'), CULM = col('#56823a'), CULMO = col('#8d9448');
+layer(['culm0', 'culm1'], CULMM, bam, it => ({c: CB.copy(CULM).lerp(CULMO, it.fj * it.fj * .8)}), {prop: true, near: 26});
 layer(['bamboo0', 'bamboo1'], LEAF, bam, (it, t) => { const y = win(t - it.dj, wd([4, 10], [4, 25], [5, 15], [5, 30])); return {c: CA.copy(BAMC).lerp(BAMW, win(t, WDULL) * 0.6), au: y > .01 ? [BAMY, 0.3 * y] : null}; }, {prop: true, cell: 'bamboo', near: 26});
 // hydrangeas and shrubs of the bed: 0 아나벨, 1 엔드리스썸머, 2 연분홍·흰 장미, 3 흰말채, 4 라임라이트, 5 리틀라임
 const HYD_OUT = [wd([4, 5], [5, 10]), wd([4, 10], [5, 12]), wd([3, 25], [4, 25]), wd([4, 5], [4, 30]), wd([4, 8], [5, 12]), wd([4, 8], [5, 12])];
@@ -1048,17 +1048,17 @@ const LB = [];
 const addLabel = (t, x, y, z, cls) => { const d = document.createElement('div'); d.className = 'lb ' + (cls || ''); d.textContent = t; $('labels').appendChild(d); LB.push({d, v: new THREE.Vector3(x, y, z), zone: cls === 'z'}); };
 for (const l of S.labels) addLabel(l.t, l.x, l.y, l.z, l.t.startsWith('이웃') ? 'n' : '');
 const ZINFO = {
-  A: ['306·307동 남측 · 약 50m · 옹벽 약 5~6.5m', '① 그늘 정원: 흰 아나벨 수국·연분홍 노루오줌·비비추·크리스마스로즈, 5m마다 둥근 회양목, 앞 가장자리 맥문동. 옹벽 앞에는 줄기가 검은 오죽을 방근시트 안에 심어 옹벽과 위 빌라를 가려요.'],
-  B: ['304동 남측 · 약 85m · 옹벽 약 1.5~5m', '② 반그늘 정원: 연분홍과 하늘색이 섞이는 엔드리스썸머 수국, 흰말채, 억새, 비비추. 뒤에는 오죽 띠. 304동 바로 앞이라 가장 잘 보이는 구간이에요.'],
-  C: ['놀이터 남측~입구 쪽 · 약 90m', '③ 볕 정원: 라임라이트 수국과 연분홍·흰 장미를 번갈아 두고 러시안세이지·구절초를 더해요. 뒤에는 오죽 띠(차량 입구 쪽 8m는 비움). 볕 시간은 현장에서 확인해요.'],
-  E: ['306동 남측 맹지 · 약 63m · 땅 주인 확인 필요', 'A처럼 그늘이 길어 ① 그늘 정원(아나벨 수국)을 되풀이하고 옹벽 쪽에 오죽을 심어요.'],
+  A: ['306·307동 남측 · 약 50m · 옹벽 약 5~6.5m', '① 그늘 정원: 흰 아나벨 수국·연분홍 노루오줌·비비추·크리스마스로즈, 5m마다 둥근 회양목, 앞 가장자리 맥문동. 옹벽 앞에는 대나무를 방근시트 안에 심어 옹벽과 위 빌라를 가려요.'],
+  B: ['304동 남측 · 약 85m · 옹벽 약 1.5~5m', '② 반그늘 정원: 연분홍과 하늘색이 섞이는 엔드리스썸머 수국, 흰말채, 억새, 비비추. 뒤에는 대나무 띠. 304동 바로 앞이라 가장 잘 보이는 구간이에요.'],
+  C: ['놀이터 남측~입구 쪽 · 약 90m', '③ 볕 정원: 라임라이트 수국과 연분홍·흰 장미를 번갈아 두고 러시안세이지·구절초를 더해요. 뒤에는 대나무 띠(차량 입구 쪽 8m는 비움). 볕 시간은 현장에서 확인해요.'],
+  E: ['306동 남측 맹지 · 약 63m · 땅 주인 확인 필요', 'A처럼 그늘이 길어 ① 그늘 정원(아나벨 수국)을 되풀이하고 옹벽 쪽에 대나무를 심어요.'],
   G: ['305~306동 뒤 석재 옹벽 화단 · 약 60m · 단지 안', '좁은 화단에 둥근 회양목, 아나벨 수국 무리, 억새를 5m마다 되풀이하고 앞에 흰 꽃잔디·맥문동과 태양광 정원등을 둬요. 옹벽 위 울타리에는 연분홍·흰 덩굴장미를 올려요.']
 };
-const SHADE = {sp: '3~4월 크리스마스로즈 꽃이 피고, 4월부터 노루오줌·비비추 새잎이 올라와요.', su: '6~8월 아나벨 흰 꽃, 6~7월 연분홍 노루오줌, 7~8월 비비추 연보라 꽃, 8~9월 맥문동 보라 꽃.', fa: '아나벨 꽃이 베이지색으로 마르고, 비비추 잎이 노랗게 물들어요.', wi: '오죽의 검은 줄기와 푸른 잎, 둥근 회양목, 크리스마스로즈 잎이 겨울에도 남아요.'};
+const SHADE = {sp: '3~4월 크리스마스로즈 꽃이 피고, 4월부터 노루오줌·비비추 새잎이 올라와요.', su: '6~8월 아나벨 흰 꽃, 6~7월 연분홍 노루오줌, 7~8월 비비추 연보라 꽃, 8~9월 맥문동 보라 꽃.', fa: '아나벨 꽃이 베이지색으로 마르고, 비비추 잎이 노랗게 물들어요.', wi: '대나무의 푸른 줄기와 잎, 둥근 회양목, 크리스마스로즈 잎이 겨울에도 남아요.'};
 const ZSEA = {
   A: SHADE, E: SHADE,
-  B: {sp: '흰말채 붉은 줄기에 새잎이 나고 5월에 흰 꽃이 피어요. 억새는 3월에 짧게 잘라 둬요.', su: '6~9월 엔드리스썸머 수국이 포기마다 연분홍이나 하늘색으로 피고, 7~8월에는 비비추 꽃이 이어져요. 꽃색은 흙의 산도에 따라 달라요.', fa: '억새 이삭이 은빛으로 피고, 흰말채 잎이 붉게, 수국 꽃은 붉은 갈색으로 바래요.', wi: '잎 진 흰말채의 붉은 줄기와 마른 억새 이삭, 오죽의 검은 줄기가 눈에 띄어요.'},
-  C: {sp: '5월 말부터 연분홍·흰 장미가 피기 시작해요. 라임라이트는 봄에 자란 새 가지에서 꽃이 나와요.', su: '6월 장미에 이어 7월부터 라임라이트가 연둣빛 도는 흰색으로 피고, 러시안세이지 보라 꽃이 길게 이어져요.', fa: '라임라이트 꽃이 연분홍으로 물들고, 9~10월 구절초 흰 꽃과 장미 두 번째 꽃이 피어요.', wi: '마른 라임라이트 꽃송이와 러시안세이지 은빛 줄기, 오죽이 남아요.'},
+  B: {sp: '흰말채 붉은 줄기에 새잎이 나고 5월에 흰 꽃이 피어요. 억새는 3월에 짧게 잘라 둬요.', su: '6~9월 엔드리스썸머 수국이 포기마다 연분홍이나 하늘색으로 피고, 7~8월에는 비비추 꽃이 이어져요. 꽃색은 흙의 산도에 따라 달라요.', fa: '억새 이삭이 은빛으로 피고, 흰말채 잎이 붉게, 수국 꽃은 붉은 갈색으로 바래요.', wi: '잎 진 흰말채의 붉은 줄기와 마른 억새 이삭, 대나무의 푸른 잎이 눈에 띄어요.'},
+  C: {sp: '5월 말부터 연분홍·흰 장미가 피기 시작해요. 라임라이트는 봄에 자란 새 가지에서 꽃이 나와요.', su: '6월 장미에 이어 7월부터 라임라이트가 연둣빛 도는 흰색으로 피고, 러시안세이지 보라 꽃이 길게 이어져요.', fa: '라임라이트 꽃이 연분홍으로 물들고, 9~10월 구절초 흰 꽃과 장미 두 번째 꽃이 피어요.', wi: '마른 라임라이트 꽃송이와 러시안세이지 은빛 줄기, 대나무가 남아요.'},
   G: {sp: '4~5월 흰 꽃잔디가 화단 앞을 덮고, 5월 말부터 덩굴장미가 울타리를 따라 피어요.', su: '6월 덩굴장미에 이어 아나벨 흰 꽃과 억새 초록 잎.', fa: '덩굴장미 두 번째 꽃, 억새 이삭과 마른 아나벨 꽃.', wi: '둥근 회양목과 꽃잔디 잎, 마른 억새가 남아요.'}
 };
 const ZTAG = {A: '그늘 정원', B: '반그늘 정원', C: '볕 정원', E: '그늘 정원', G: '석재 옹벽 화단'};
@@ -1069,7 +1069,7 @@ const THEME = {
   sp: {n: '봄', r: '3~5월', t: '꽃이 차례로 이어지는 길', p: '3월 하순 산수유·백목련에서 4월 초 왕벚나무, 4월 중순 꽃사과, 5월 이팝나무·마가목, 5월 말 산딸나무까지 꽃이 이어져요. 새잎은 연두에서 초록으로 짙어져요.', go: D(4, 6)},
   su: {n: '여름', r: '6~8월', t: '짙은 그늘과 수국', p: '느티나무·왕벚나무가 넓은 그늘을 만들고, 경계 띠에는 흰 아나벨, 분홍·하늘색 엔드리스썸머, 7월부터 라임라이트 수국이 피어요. 배롱나무 분홍 꽃은 7월 중순부터 9월까지 이어져요.', go: D(7, 12)},
   fa: {n: '가을', r: '9~11월', t: '단풍과 열매', p: '10월 중순 계수나무가 먼저 노랗게, 10월 말~11월 초에는 복자기·청단풍이 붉게, 은행나무가 노랗게, 느티나무가 주황으로 물들어요. 마가목·꽃사과·감 열매와 구절초·억새 이삭이 함께해요.', go: D(11, 2)},
-  wi: {n: '겨울', r: '12~2월', t: '상록수와 줄기, 눈', p: '잎이 진 뒤에는 스트로브잣나무·소나무·주목 같은 상록수와 오죽의 검은 줄기, 흰말채의 붉은 줄기가 단지의 색을 지켜요. 1월에는 눈 온 날을 그렸어요.', go: D(1, 12)}
+  wi: {n: '겨울', r: '12~2월', t: '상록수와 줄기, 눈', p: '잎이 진 뒤에는 스트로브잣나무·소나무·주목 같은 상록수와 대나무의 푸른 잎, 흰말채의 붉은 줄기가 단지의 색을 지켜요. 1월에는 눈 온 날을 그렸어요.', go: D(1, 12)}
 };
 const NOWI = [];
 {
@@ -1102,7 +1102,7 @@ const NOWI = [];
   Z('구절초 (C)', '#f5f1ea', wd([9, 18], [9, 28], [10, 25], [11, 5]), 'C');
   Z('억새 이삭 (B·G)', '#d6c9a8', wd([9, 20], [10, 5], [12, 20], [1, 31]), 'B', .75);
   Z('흰말채 붉은 줄기 (B)', '#a8392c', wd([11, 15], [11, 28], [3, 10], [3, 31]), 'B', .85);
-  Z('오죽 검은 줄기 (A·B·C·E)', '#2a2421', wd([11, 25], [12, 5], [2, 20], [3, 10]), 'A', .7);
+  Z('대나무 푸른 잎 (A·B·C·E)', '#6f9440', wd([11, 25], [12, 5], [2, 20], [3, 10]), 'A', .7);
   const G_ = (l, c, w, go, imp) => NOWI.push({l, c: col(c), w: t => win(t, w) * imp, go});
   const ev = clusterSpot(TREES.filter(t => !t.sp.out)), zel = clusterSpot(TREES.filter(t => t.name === '느티나무'));
   G_('새잎 연두', '#b3d17a', wd([4, 8], [4, 15], [5, 5], [5, 15]), 'all', .75);

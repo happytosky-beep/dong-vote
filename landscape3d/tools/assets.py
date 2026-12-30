@@ -260,7 +260,7 @@ for lod, (n, S) in enumerate(((210, .26), (46, .5))):
         d = (v * .8 + UP * .5 + Vector((U(-.8, .8), U(-.4, .4), U(-.4, .6)))).normalized(); card(cr, p - d * S * .55, d, S, S * U(.85, 1.05), (v + UP * .35 + Vector((U(-1, 1), U(-1, 1), U(-1, 1))) * .25).normalized(), min(1, .32 + .6 * p.z / lz + U(-.08, .08)), up=v + Vector((U(-1, 1), U(-1, 1), U(-1, 1))) * .7, shade0=.2 + .35 * p.z / lz)
     cr.make('hedge' + str(lod))
 
-# ------------------------------------------------------------------ black bamboo (오죽): jointed culms + drooping sprays
+# ------------------------------------------------------------------ bamboo: jointed culms + drooping sprays
 rnd.seed('bamboo'); c0 = MB(); c1 = MB(); l0 = MB(); l1 = MB()
 for i in range(7):
     a = i * 2.4 + U(-.3, .3); rr = .10 + .42 * math.sqrt((i + .3) / 7); b = Vector((math.cos(a) * rr, math.sin(a) * rr * .8, 0)); Ht = U(3.3, 4.5); r = U(.0125, .019); ld = Vector((math.cos(a + U(-.8, .8)), math.sin(a + U(-.8, .8)), 0)) * U(.05, .22)

@@ -123,7 +123,7 @@ def strip(key, d0, d1, kind, zid, zname):
         for o in np.arange(0.5, 9, 0.1):
             if bnd.buffer(0).contains(Point(x + n[0] * o, z + n[1] * o)): return o - 0.25
         return 3.5
-    # across the bed (nominal 3.85 m): trench and 0.5 m service path, 1 m of black bamboo inside a root barrier, 1.5 m of garden, lilyturf edge
+    # across the bed (nominal 3.85 m): trench and 0.5 m service path, 1 m of bamboo inside a root barrier, 1.5 m of garden, lilyturf edge
     nominal = lambda d: max(2.0, min(width(d), 5.0)) / 3.85
     d = d0 + 0.5; i = 0
     while d < d1 - 0.3:
