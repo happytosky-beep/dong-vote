@@ -61,9 +61,10 @@ function fromORow_(r) {
 }
 function rows_(s) { const v = s.getDataRange().getValues(); return v.length < 2 ? [] : v.slice(1).filter(r => r[0]); }
 
-function setup() {
-  PropertiesService.getScriptProperties().setProperty('PIN', PIN_INIT);
-  PropertiesService.getScriptProperties().setProperty('KAKAO_KEY', KAKAO_KEY_INIT);
+function setup() {   // 이미 정한 비밀번호·연동키는 덮어쓰지 않음 (다시 실행해도 안전)
+  const P = PropertiesService.getScriptProperties();
+  if (!P.getProperty('PIN') && PIN_INIT !== '여기에_비밀번호') P.setProperty('PIN', PIN_INIT);
+  if (!P.getProperty('KAKAO_KEY') && KAKAO_KEY_INIT !== '여기에_카톡연동키') P.setProperty('KAKAO_KEY', KAKAO_KEY_INIT);
   const s = sheet_(ITEMS, COLS);
   if (s.getLastRow() < 2) {
     const now = new Date().toISOString();
@@ -100,10 +101,10 @@ function isNextAg_(i, h) {
   return str_(i.updatedAt) > str_(x.at);   // 회의 뒤에 항목을 고쳐 다시 올린 경우만 다음 안건
 }
 function data_(b) {
-  const pin = PropertiesService.getScriptProperties().getProperty('PIN');
   const full = role => json_({ ok: true, role: role, items: rows_(sheet_(ITEMS, COLS)).map(fromRow_),
     opinions: rows_(sheet_(OPS, OCOLS)).map(fromORow_), minutes: publicMinutes_(), held: held_(), at: new Date().toISOString() });
-  if (pin && str_(b.pin) === pin) return full('board');
+  if (pinOk_(b)) return full('board');
+  if (str_(b.pin) && !b.token && pinLocked_()) return json_({ ok: false, error: PIN_LOCK_MSG });
   const k = readTok_(b.token); const r = k ? resRow_(k) : null;
   if (!r) return json_({ ok: false, error: '로그인이 필요해요', relogin: true });
   if (r.status !== 'approved') return json_({ ok: false, error: '입주민 인증 승인 후 이용할 수 있어요', status: r.status || 'none' });
@@ -122,7 +123,7 @@ function kakaoReply_(text) {
 // 카카오톡 채널 챗봇: "의견: 내용" 으로 보내면 의견함에 접수
 function kakao_(e, b, now) {
   const key = PropertiesService.getScriptProperties().getProperty('KAKAO_KEY');
-  if (!key || String((e.parameter || {}).k || '') !== key) return kakaoReply_('연결 설정이 올바르지 않습니다. 입대의에 문의해 주세요.');
+  if (!key || key === KAKAO_KEY_INIT || String((e.parameter || {}).k || '') !== key) return kakaoReply_('연결 설정이 올바르지 않습니다. 입대의에 문의해 주세요.');
   const u = String((b.userRequest || {}).utterance || '').trim();
   const m = u.match(/^의견\s*[:：]?\s*([\s\S]*)$/);
   const guide = '의견은 아래처럼 보내주세요.\n\n의견: 방문차량 주차 시간을 정해 주세요\n\n※ 이름·호수·연락처는 적지 마세요.\n※ 하자·고장은 관리사무소로 접수해 주세요.';
@@ -155,6 +156,20 @@ const MCOLS = ['id','date','meeting','place','attendees','writer','startedAt','e
 // 처음 한 번 실행: minutes 시트와 드라이브 폴더를 만들고 드라이브 권한을 승인
 function setupMinutes() { msheet_(); mfolder_(); }
 
+// 회의록 폴더(또는 그 아래 회의별 폴더)에 있는 파일인지
+function inMtg_(f) {
+  const root = mfolder_().getId(), ps = f.getParents();
+  while (ps.hasNext()) { const p = ps.next(); if (p.getId() === root) return true; const pp = p.getParents(); while (pp.hasNext()) if (pp.next().getId() === root) return true; }
+  return false;
+}
+function privateFile_(f) { try { if (f.getSharingAccess() !== DriveApp.Access.PRIVATE) { f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); return 1; } } catch (e) {} return 0; }
+// 한 번 실행: 예전에 「링크가 있는 모든 사용자」로 공유된 회의 녹음·파일을 비공개로 되돌림 (직접 공유한 사람은 그대로)
+function unshareAudio() {
+  let n = 0;
+  const walk = d => { const fs = d.getFiles(); while (fs.hasNext()) n += privateFile_(fs.next()); const ds = d.getFolders(); while (ds.hasNext()) walk(ds.next()); };
+  walk(mfolder_());
+  console.log('비공개로 바꾼 파일: ' + n + '개');
+}
 function mfolder_(name) {
   const props = PropertiesService.getScriptProperties();
   let root = null;
@@ -200,8 +215,18 @@ function minutes_(b, now) {
     const name = str_(b.name).slice(0, 150) || ('녹음 ' + b.seq);
     const old = f.getFilesByName(name); while (old.hasNext()) old.next().setTrashed(true);   // 같은 조각 재업로드 시 덮어쓰기
     const file = f.createFile(Utilities.newBlob(Utilities.base64Decode(str_(b.data)), str_(b.mime) || 'audio/webm', name));
-    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    // 녹음은 입대의 전용: 공유 링크를 만들지 않고, 라운지에서 audio_get으로만 재생
     return json_({ ok: true, url: file.getUrl(), id: file.getId(), folderUrl: f.getUrl() });
+  }
+  if (b.action === 'audio_get') {   // 입대의만: 라운지 안에서 녹음 듣기 (드라이브 공유 없이)
+    const mm = str_(b.url).match(/\/d\/([-\w]{20,})/), id = str_(b.id) || (mm ? mm[1] : '');
+    let f = null; try { f = DriveApp.getFileById(id); } catch (e) {}
+    if (!f || !inMtg_(f)) return json_({ ok: false, error: '회의 녹음 파일을 찾지 못했어요' });
+    if (!/^(audio|video)\//.test(f.getMimeType())) return json_({ ok: false, error: '회의 녹음 파일만 열 수 있어요' });
+    if (f.getSize() > 30 * 1024 * 1024) return json_({ ok: false, error: '파일이 너무 커요. 회장 계정의 드라이브에서 열어 주세요' });
+    privateFile_(f);
+    const bl = f.getBlob();
+    return json_({ ok: true, name: f.getName(), mime: bl.getContentType(), data: Utilities.base64Encode(bl.getBytes()) });
   }
   const sm = msheet_();
   if (b.action === 'minutes_list') return json_({ ok: true, minutes: rows_(sm).map(fromMRow_).reverse() });
@@ -299,7 +324,21 @@ function rsheet_() {
   }
   return s;
 }
-function pinOk_(b) { const pin = PropertiesService.getScriptProperties().getProperty('PIN'); return !!pin && str_(b.pin) === pin; }
+// 편집 비밀번호 확인 + 무차별 대입 막기: 10분에 20번 넘게 틀리면 그 10분 동안은 비밀번호 입장을 받지 않음
+// (저장소에 공개된 예시 값 PIN_INIT 은 비밀번호로 인정하지 않음)
+const PIN_TRY = 20, PIN_LOCK_MSG = '입장 시도가 너무 많아 잠시 막혔어요. 10분 뒤에 다시 해 주세요';
+function pinKey_() { return 'pinf_' + Math.floor(Date.now() / 600000); }
+function pinLocked_() { return Number(CacheService.getScriptCache().get(pinKey_()) || 0) >= PIN_TRY; }
+function pinOk_(b) {
+  const pin = PropertiesService.getScriptProperties().getProperty('PIN'), got = str_(b && b.pin);
+  if (!pin || !got || pin === PIN_INIT) return false;
+  if (b._pinOk !== undefined) return b._pinOk;                 // 한 요청 안에서는 한 번만 셈
+  const c = CacheService.getScriptCache(), k = pinKey_(), n = Number(c.get(k) || 0);
+  if (n >= PIN_TRY) return (b._pinOk = false);
+  const ok = got === pin;
+  if (!ok) c.put(k, String(n + 1), 900);
+  return (b._pinOk = ok);
+}
 // 고지서 사진 지우기: 휴지통(30일 보관)을 거치지 않고 바로 영구 삭제. 안 되면 휴지통으로라도
 function dropFile_(id) {
   if (!id) return;
@@ -556,8 +595,7 @@ function doPost(e) {
     if (/^res_(list|decide)$/.test(str_(b.action)) && !pinOk_(b) && !isBoard_(b.token) && isVerifier_(b.token)) return residentAdmin_(b, now, actor_(b), true);
 
     // ---- 입대의 (편집 비밀번호 필요) ----
-    const pin = PropertiesService.getScriptProperties().getProperty('PIN');
-    if (!(pin && String(b.pin || '') === pin) && !isBoard_(b.token)) return json_({ ok: false, error: '편집 비밀번호가 맞지 않습니다' });
+    if (!pinOk_(b) && !isBoard_(b.token)) return json_({ ok: false, error: pinLocked_() ? PIN_LOCK_MSG : '편집 비밀번호가 맞지 않습니다' });
 
     const si = sheet_(ITEMS, COLS);
     if (b.action === 'check') return json_({ ok: true });
