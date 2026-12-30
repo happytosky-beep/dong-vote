@@ -148,6 +148,7 @@ button.pri,a.pri{background:var(--acc);color:var(--accink);border-color:transpar
 #fbOk:empty{display:none}
 #fb .fine{font-size:12px;color:var(--mute);margin:8px 0 0}
 dialog .feat li b{font-weight:600}
+@media (min-width:761px) and (max-height:720px){#thP{display:none}}   /* 라운지 탭처럼 낮은 화면: 구간 설명과 겹치지 않게 */
 @media (max-width:760px){
  .tools button{min-height:34px;font-size:12px;padding:4px 6px;gap:4px}
  .tools .lg{display:none}
@@ -293,7 +294,7 @@ cam.rotation.order = 'YXZ';
 const GOT = {}, TOTAL = 3.23e6;
 const showGot = () => { const g = Object.values(GOT).reduce((a, b) => a + b, 0); bump(Math.min(92, 5 + 87 * g / TOTAL), (g / 1e6).toFixed(1) + ' MB 받음'); };
 async function getBytes(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url);
+  const r = await fetch(url, {cache: 'no-cache'}); if (!r.ok) throw new Error(url);   // 새 버전이 올라왔을 때 예전 파일과 섞이지 않게
   if (!r.body || !r.body.getReader) { const b = new Uint8Array(await r.arrayBuffer()); GOT[url] = b.length; showGot(); return b; }
   const rd = r.body.getReader(), parts = []; let n = 0;
   for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; GOT[url] = n; showGot(); }
