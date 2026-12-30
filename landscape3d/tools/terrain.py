@@ -1,6 +1,5 @@
-"""Heightmap (1 m grid) + ground texture (0.1 m/px) for the walkthrough."""
+"""Heightmap (1 m grid) for the walkthrough: site.json -> site2.json, height.bin, height.npy (ground.py paints the surface)"""
 import json, math, numpy as np
-from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as ndi
 from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
 from shapely.geometry import Polygon, LineString, Point
@@ -98,51 +97,3 @@ H16 = np.round(Hm * 20).astype(np.uint16)   # 5 cm steps
 open(D + 'height.bin', 'wb').write(H16.tobytes())
 json.dump(S, open(D + 'site2.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 np.save(D + 'height.npy', Hm)
-
-# ---------------- ground texture
-RES = 0.1; TW, TH = 4096, 2048
-TX0, TZ0 = X0, Z0
-def T(p): return [((x - TX0) / RES, (z - TZ0) / RES) for x, z in p]
-rng = np.random.default_rng(3)
-def noise(sc, amp):
-    n = rng.random((TH // sc + 2, TW // sc + 2)).astype(np.float32)
-    n = np.array(Image.fromarray((n * 255).astype(np.uint8)).resize((TW, TH), Image.BICUBIC)).astype(np.float32) / 255
-    return (n - 0.5) * amp
-
-# region masks
-def mask(polys, width=None, lines=False):
-    im = Image.new('L', (TW, TH), 0); d = ImageDraw.Draw(im)
-    for p in polys:
-        if lines: d.line(T(p), fill=255, width=width or 1)
-        else: d.polygon(T(p), fill=255)
-    return np.array(im) > 0
-
-# base outside: grass/soil, north hill darker
-img = np.zeros((TH, TW, 3), np.float32)
-img[:] = np.array([124, 138, 96]) / 255
-inside_m = mask([S['boundary']])
-img[inside_m] = np.array([196, 190, 178]) / 255          # paving
-# paving joints (0.6 m grid) faint
-jj = np.zeros((TH, TW), bool); jj[:, ::6] = True; jj[::6, :] = True
-img[inside_m & jj] *= 0.93
-for k, col in (('soil', (112, 140, 84)), ('deck', (118, 146, 88)), ('ground', (96, 132, 70)), ('shrubs', (70, 104, 58))):
-    mk = mask(S[k]); img[mk & inside_m] = np.array(col) / 255
-# strips: mulch band + gravel path
-for key in ('strip_main', 'strip_west'):
-    for o0, o1, col in ((0.0, 9.0, (92, 70, 52)), (0.1, 0.6, (170, 166, 156))):
-        mk = mask([list(band(S[key], o0, o1).exterior.coords)]) & ~inside_m; img[mk] = np.array(col) / 255
-# neighbours' paved yards
-for p in S['neighbors']:
-    mk = mask([list(Polygon(p).buffer(4).exterior.coords)]); img[mk] = np.array([170, 168, 160]) / 255
-# lines: paths/curbs, outside roads, play, facilities, walls
-lim = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(lim)
-for p in S['roads_out']: d.line(T(p), fill=(150, 146, 140), width=2)
-for p in S['paths']: d.line(T(p), fill=(120, 116, 108), width=2)
-for p in S['play']: d.line(T(p), fill=(176, 104, 78), width=1)
-for p in S['facilities']: d.line(T(p), fill=(110, 92, 70), width=2)
-for p in S['stonewalls']: d.line(T(p), fill=(150, 130, 100), width=3)
-img = np.array(lim).astype(np.float32) / 255
-grain = noise(3, 0.10) + noise(24, 0.10) + noise(120, 0.08)
-img = np.clip(img * (1 + grain[..., None]), 0, 1)
-Image.fromarray((img * 255).astype(np.uint8)).save(D + 'ground.webp', 'WEBP', quality=82, method=6)
-print('texture done')
